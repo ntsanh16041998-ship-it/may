@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.2.0";
+  const BAN = "0.3.0";
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -15,6 +15,13 @@
   const trong = () => ({ phien: 1, dem: 0, ch: {}, ...Object.fromEntries(BANG.map((b) => [b, []])) });
   const dong = (v) => v.trang_thai === "hoan_thanh" || v.trang_thai === "da_huy";
 
+  // Tên lịch bỏ phần ngày giờ, vì ngày giờ đã hiện riêng. Cùng quy tắc với ten_lich trong may_core.py.
+  const GIO = /(?:^|\s)(?:(?:lúc|vào) )?\d{1,2}(?:h|:| giờ ?)(?:\d{2})?(?!\d)(?: ?(?:sáng|trưa|chiều|tối))?(?![\p{L}\p{N}_])/iu;
+  function tenLich(s, cum) {
+    const n = nfc(cum.replace(GIO, "")), i = n ? s.toLowerCase().indexOf(n.toLowerCase()) : -1;
+    if (i >= 0) s = s.slice(0, i) + s.slice(i + n.length);
+    return nfc(s.replace(GIO, " ").replace(/\s(?:vào|lúc)\s*$/iu, ""));
+  }
   function kiemHan(v) {
     if (v === null || v === undefined || v === "") return null;
     const m = /^(\d{4})-(\d\d)-(\d\d)(?:T([01]\d|2[0-3]):[0-5]\d)?$/.exec(v);
@@ -126,7 +133,7 @@
       }
       const [han, cum] = timHan(s, nay);
       if (/^(?:lịch|họp)(?![\p{L}\p{N}_])/u.test(t) && han?.includes("T")) {
-        this.s.su_kien.push({ id: this.id(), bat_dau: han, tieu_de: tieuDe(s.replace(/^lịch[: ]+/iu, ""), "", this.toi), linh_vuc: "cong_ty" });
+        this.s.su_kien.push({ id: this.id(), bat_dau: han, tieu_de: tieuDe(tenLich(s.replace(/^lịch[: ]+/iu, ""), cum), "", this.toi), linh_vuc: "cong_ty" });
         return { loai: "lich", tra_loi: `Mây đã thêm lịch lúc ${han.slice(11)} ngày ${han.slice(8, 10)}/${han.slice(5, 7)}.` };
       }
       const mua = /^(?:nhớ |cần )?mua(?![\p{L}\p{N}_])/u.test(t);
@@ -197,6 +204,11 @@
         case "giao-dich": { const g = s.giao_dich.find((x) => x.id === +o.id); if (!g || !TIEN.includes(o.trang_thai)) throw new LoiNhap("Trạng thái không hợp lệ"); g.trang_thai = o.trang_thai; return; }
         case "giao-dich/xoa": return xoa("giao_dich");
         case "ghi-nho/xoa": return xoa("ghi_nho");
+        case "lich/sua": {
+          const e = s.su_kien.find((x) => x.id === +o.id), t = nfc(o.tieu_de).slice(0, 200), b = kiemHan(o.bat_dau);
+          if (!e) throw new LoiNhap("Không có lịch này"); if (!t || !b?.includes("T")) throw new LoiNhap("Lịch cần có nội dung, ngày và giờ");
+          e.tieu_de = t; e.bat_dau = b; return;
+        }
         case "lich/xoa": return xoa("su_kien");
         case "danh-ba": { const n = s.danh_ba.find((x) => x.ten === o.ten); if (!n || !VAI.includes(o.vai_tro)) throw new LoiNhap("Vai trò không hợp lệ"); n.vai_tro = o.vai_tro; return; }
         case "da-tra-loi": { const t = s.tin.find((x) => x.id === +o.id); if (t) t.da_xu_ly = true; return; }

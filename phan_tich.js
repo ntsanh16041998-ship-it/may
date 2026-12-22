@@ -69,6 +69,7 @@
     if (cum) s = s.replace(rx(`(?:trước |vào |trong |hạn )?${thoat(cum)}(?: về)?[,]?`), "");
     s = s.replace(rx(R`(?<!\w)(giúp|giùm|dùm|hộ) (anh|em|chị|mình|tôi|sếp)(?!\w)`, "giu"), "");
     s = nfc(s).replace(/^\s*(?:(?:(?:sáng|trưa|chiều|tối) )?về nhớ|sẽ|nhớ|vui lòng|cần)\s+/iu, "");
+    s = nfc(s).replace(/\s+([,.;!?])/gu, "$1");
     s = nfc(nfc(s).replace(/[\s,]*(nhé|nha|ạ|nghen|với)?[\s.!,]*$/iu, ""));
     return s ? [...(s[0].toUpperCase() + s.slice(1))].slice(0, 140).join("") : nfc(chu).slice(0, 140);
   }
