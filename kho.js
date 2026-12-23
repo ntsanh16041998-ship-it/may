@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.7.4", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
+  const BAN = "0.7.5", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -140,6 +140,7 @@
     traLoiHoi(hoi, ngay) {
       const v = this.viec();
       if (hoi === "khac") return { tra_loi: "Mây chưa trả lời được câu này. Nếu đây là việc cần làm, anh bấm Lưu thành việc.", viec: [] };
+      if (hoi === "so") return this.traLoiSo(ngay);
       if (hoi === "ngay") {
         const nay = ngay === iso(this.nay).slice(0, 10), ten = nay ? "Hôm nay" : `Ngày ${ngay.slice(8)}/${ngay.slice(5, 7)}`;
         const lich = this.s.su_kien.filter((x) => x.bat_dau.slice(0, 10) === ngay).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1)), duoi = lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "";
@@ -149,6 +150,14 @@
       }
       const [ten, loc] = { mo: ["đang mở", () => true], qua_han: ["quá hạn", (x) => x.qua_han], cho: ["đang chờ người khác", (x) => x.trang_thai === "cho_nguoi_khac"], sep: ["sếp giao", (x) => x.loai === "sep_giao"], mua: ["cần mua", (x) => x.loai === "mua_sam"] }[hoi];
       const ds = v.filter(loc); return { tra_loi: ds.length ? `Có ${ds.length} việc ${ten}.` : `Không có việc nào ${ten}.`, viec: ds };
+    }
+    // Các dòng kết quả anh đã lưu, kèm tình trạng thật: chỉ nói đã vào Excel khi máy tính báo đã ghi.
+    traLoiSo(ngay) {
+      const nd = (x) => `${x.slice(8, 10)}/${x.slice(5, 7)}`, ds = (this.s.so ?? []).filter((x) => !ngay || x.luc.slice(0, 10) === ngay).reverse(), khi = ngay ? ` ngày ${nd(ngay)}` : "";
+      if (!ds.length) return { tra_loi: `Mây chưa lưu dòng kết quả nào${khi}. Để ghi vào Excel, anh mở một việc, bấm Ghi kết quả rồi chạm hạng mục.`, viec: [] };
+      const TEN = { xong: "đã vào Excel", cho: "đang chờ máy tính ghi", loi: "chưa ghi được", rieng: "chỉ lưu trong Mây" }, loai = (x) => (x.tt === "mo" ? "cho" : x.tt), dem = {}; for (const x of ds) dem[loai(x)] = (dem[loai(x)] || 0) + 1;
+      return { tra_loi: `Mây đã lưu ${ds.length} dòng kết quả${khi}: ${Object.keys(TEN).filter((k) => dem[k]).map((k) => `${dem[k]} ${TEN[k]}`).join(", ")}.${ds.length > 5 ? " 5 dòng mới nhất:" : ""}`, viec: [],
+        ghi_nho: ds.slice(0, 5).map((x) => ({ chu: [nd(x.ngay), x.du_an, x.ten_muc, x.noi_dung].filter(Boolean).join(" · ") + `. ${x.tt === "mo" ? "File Excel đang mở, máy tính chờ để ghi" : TEN[x.tt][0].toUpperCase() + TEN[x.tt].slice(1)}${x.tt === "loi" && x.loi ? ": " + x.loi : ""}.` })) };
     }
     tim(tu) {
       const x = nfc(tu).toLowerCase(), co = (...a) => a.join(" ").toLowerCase().includes(x);

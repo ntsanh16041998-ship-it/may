@@ -123,6 +123,8 @@
   }
   const GI = rx(R`(?<!\w)(?:(?:việc|lịch|có|làm|họp|mua|là|cần|kế hoạch) gì(?! (?:đó|đấy)(?!\w))|(?:việc|lịch|cuộc họp) nào|(?:mấy|bao nhiêu) (?:việc|lịch|cuộc họp))(?!\w)`, "u"), NEO = rx(R`(?<!\w)(?:(?<!làm )việc|lịch|kế hoạch|tình hình|cần làm)(?!\w)`, "u"), KHAC = rx(R`^(?:hỏi|nhắc|nhờ|bảo|gửi|kiểm tra|rà soát|soạn|lập|chuẩn bị|hoàn thành|hoàn thiện|duyệt|chỉnh|sửa|cập nhật|gọi|nộp|in|ký|trình|báo cáo|đặt|viết|đọc|chuyển|xử lý|bổ sung|theo dõi)(?!\w)`, "u"), DUOI = rx(R`(?<!\w)(?:không|ko|chưa)$`, "u");
   const TU = new Set("xem cho tôi anh mình mây em các những danh sách mục việc công lịch họp kế hoạch tình hình cần phải làm đang mở còn của có là ơi trong ngày hết tất cả tuần tháng này sau tới quá trễ hạn chờ ai phản hồi người khác sếp giao đi chợ mua".split(" ")), LOAI_HOI = [["qua_han", /quá hạn|trễ hạn/u], ["cho", /chờ ai|đang chờ|chờ phản hồi|chờ người khác/u], ["sep", /sếp giao/u], ["mua", /mua gì|đi chợ|danh sách mua/u]];
+  // Hỏi về các dòng kết quả đã lưu, đã ghi vào Excel.
+  const LUU = rx(R`(?<!\w)(?:lưu|ghi)(?!\w)(?! (?:chú|nhớ|âm)(?!\w))`, "u"), NOI_LUU = rx(R`(?<!\w)(?:excel|ctda|lịch sử|kết quả|dòng)(?!\w)`, "u"), HOI_LUU = rx(R`(?<!\w)(?:gì(?! (?:đó|đấy)(?!\w))|nào|mấy|bao nhiêu)(?!\w)|(?<!\w)(?:chưa|không|ko)$`, "u"), XEM_LUU = rx(R`^(?:xem |cho tôi |các |những )*(?:dòng|lịch sử|kết quả|việc)(?: \w+)? (?:đã|vừa|mới) (?:lưu|ghi)(?!\w)`, "u"), TU_HOI = new Set("gì nào mấy bao nhiêu không ko chưa cuộc gấp rồi nữa được xong quan trọng ưu tiên nhất và hay sắp đến với hôm nay".split(" "));
   // Anh đang hỏi Mây hay đang ghi việc. Trả về [loại câu hỏi, ngày được hỏi]; loại rỗng nghĩa là việc cần ghi.
   function cauHoi(chu, luc) {
     const s = nfc(chu), [han, cum] = timHan(s, luc), khong = () => (s.endsWith("?") ? ["khac", null] : ["", null]);
@@ -130,10 +132,14 @@
     if (!/(?:việc|lịch|cuộc họp) nào$/u.test(t)) t = t.replace(/( (?:vậy|ạ|nhỉ|thế|nào|đi|nhé))+$/u, "");
     const con = cum ? nfc(t.replace(cum.toLowerCase(), " ")) : t;
     if (KHAC.test(con) || KHAC.test(t)) return khong();
+    if ((LUU.test(t) && HOI_LUU.test(t) && (NOI_LUU.test(t) || /(?:vừa|mới|đã) (?:lưu|ghi)/u.test(t))) || XEM_LUU.test(t)) {
+      const lui = /hôm kia/u.test(t) ? -2 : /hôm qua/u.test(t) ? -1 : 0; return ["so", lui ? cong(ngayCua(luc), lui) : han?.slice(0, 10) ?? null];
+    }
     const neo = NEO.test(t), loai = LOAI_HOI.find(([, m]) => m.test(t))?.[0] ?? "", hoi = GI.test(t) || (neo && DUOI.test(t));
     const gon = !(han ?? "").includes("T") && con.split(" ").every((w) => !w || TU.has(w)) && (neo || (!!loai && !(loai === "mua" && han)) || !con);
     if (!hoi && !gon) return khong();
     if (loai) return [loai, null];
+    if (!con.split(" ").every((w) => !w || TU.has(w) || TU_HOI.has(w))) return ["khac", null]; // có chữ ngoài các câu đã hiểu thì không đoán là hỏi việc hôm nay
     if (!han && rx(R`(?<!\w)(?:tất cả|đang mở|tuần|tháng)(?!\w)`, "u").test(t)) return ["mo", null];
     return ["ngay", (han ?? ngayCua(luc)).slice(0, 10)];
   }
