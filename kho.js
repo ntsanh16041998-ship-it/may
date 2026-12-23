@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.7.3", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
+  const BAN = "0.7.4", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -233,7 +233,7 @@
         }
         // Sổ lịch sử dự án: mỗi dòng là một kết quả anh ghi. Có hạng mục thì máy tính ghi vào file Excel.
         case "so": return [...(s.so ?? [])].reverse();
-        case "so/cho": return (s.so ?? []).filter((x) => x.muc && ["cho", "mo"].includes(x.tt) && !(x.giu > +this.nay)).slice(0, 200).map(({ ma, muc, ngay, noi_dung }) => ({ ma, muc, ngay, noi_dung }));
+        case "so/cho": return (s.so ?? []).filter((x) => x.muc && ["cho", "mo"].includes(x.tt) && !(x.giu > +this.nay)).slice(0, 200).map(({ ma, muc, ngay, noi_dung, xong }) => ({ ma, muc, ngay, noi_dung, xong: !!xong }));
         case "so/ghi": {
           const v = this.lay(o.id), nd = nfc(o.noi_dung).slice(0, 3000), ngay = kiemHan(o.ngay)?.slice(0, 10) ?? iso(this.nay).slice(0, 10);
           if (!nd) throw new LoiNhap("Anh nói hoặc nhập kết quả trước khi lưu");
@@ -241,7 +241,7 @@
           const truoc = { trang_thai: v.trang_thai, bang_chung: v.bang_chung, muc_excel: v.muc_excel ?? "", du_an: v.du_an };
           if (o.trang_thai && o.trang_thai !== v.trang_thai) this.suaViec(v.id, { trang_thai: o.trang_thai, ...(o.trang_thai === "hoan_thanh" && { bang_chung: nd.slice(0, 200) }) }, "Ghi kết quả");
           if (o.muc) { v.muc_excel = o.muc; v.du_an = nfc(o.du_an).slice(0, 90); }
-          const x = { id: this.id(), ma: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), nhiem_vu_id: v.id, viec: v.tieu_de, luc: iso(this.nay), ngay, noi_dung: nd, muc: o.muc || "", du_an: nfc(o.du_an).slice(0, 90), ten_muc: nfc(o.ten_muc).slice(0, 160), tt: o.muc ? "cho" : "rieng", loi: "", ...(o.giu && { giu: +this.nay + GIU, truoc }) };
+          const x = { id: this.id(), ma: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), nhiem_vu_id: v.id, viec: v.tieu_de, luc: iso(this.nay), ngay, noi_dung: nd, xong: v.trang_thai === "hoan_thanh", muc: o.muc || "", du_an: nfc(o.du_an).slice(0, 90), ten_muc: nfc(o.ten_muc).slice(0, 160), tt: o.muc ? "cho" : "rieng", loi: "", ...(o.giu && { giu: +this.nay + GIU, truoc }) };
           (s.so ??= []).push(x); return x;
         }
         case "so/doi": { // dòng chưa ghi được thì chọn lại hạng mục, coi như dòng mới
