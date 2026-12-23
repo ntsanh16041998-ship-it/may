@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.4.2";
+  const BAN = "0.4.3";
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -163,12 +163,12 @@
     }
     heThong() {
       const c = this.s.ch, l = c.sao_luu_cuoi || "";
-      return { ban: BAN, mau: false, rieng: true, ten_toi: c.ten || "", tam_dung: !!c.tam_dung, gio_tong_ket: c.gio_tong_ket || "17:00", so_tin: this.s.tin.length, sao_luu: l,
+      return { ban: BAN, mau: false, rieng: true, ten_toi: c.ten || "", tam_dung: !!c.tam_dung, gio_tong_ket: c.gio_tong_ket || "16:00", gio_sang: c.gio_sang || "06:00", so_tin: this.s.tin.length, sao_luu: l,
         nhac_sao_luu: this.s.viec.length + this.s.giao_dich.length + this.s.ghi_nho.length >= 5 && (!l || this.nay - new Date(l) > 7 * 864e5) };
     }
     kiemTongKet() {
       const n = iso(this.nay), ngay = n.slice(0, 10);
-      if (this.s.ch.tam_dung || !this.s.ch.ten || n.slice(11, 16) < (this.s.ch.gio_tong_ket || "17:00") || this.s.tong_ket.some((t) => t.ngay === ngay)) return false;
+      if (this.s.ch.tam_dung || !this.s.ch.ten || n.slice(11, 16) < (this.s.ch.gio_tong_ket || "16:00") || this.s.tong_ket.some((t) => t.ngay === ngay)) return false;
       this.s.tong_ket.push({ ngay, mo_luc: n, tra_loi: {}, xong_luc: null });
       return true;
     }
@@ -222,7 +222,7 @@
         case "da-tra-loi": { const t = s.tin.find((x) => x.id === +o.id); if (t) t.da_xu_ly = true; return; }
         case "cau-hinh":
           if ("tam_dung" in o) s.ch.tam_dung = !!o.tam_dung;
-          if ("gio_tong_ket" in o) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(o.gio_tong_ket)) throw new LoiNhap("Giờ không đúng"); s.ch.gio_tong_ket = o.gio_tong_ket; }
+          for (const k of ["gio_tong_ket", "gio_sang"]) if (k in o) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(o[k])) throw new LoiNhap("Giờ không đúng"); s.ch[k] = o[k]; }
           if ("da_sao_luu" in o) s.ch.sao_luu_cuoi = iso(this.nay);
           return;
         case "dat-ten": {
@@ -274,17 +274,31 @@
     const them = (id, luc, ten, chu) => { if (luc > n) r.push({ id, luc, ten, chu }); }, truoc = (t) => (lui(t) > n ? lui(t) : t);
     for (const v of s.viec) if (v.han && !dong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai)) {
       const chu = v.trang_thai === "cho_nguoi_khac" ? `Hỏi lại ${v.nguoi_lam}: ${v.tieu_de}` : v.tieu_de;
-      if (v.han.length > 10) them(`viec-${v.id}`, truoc(v.han), `Hạn lúc ${v.han.slice(11)}`, chu); else them(`viec-${v.id}`, v.han + "T08:00", "Hạn hôm nay", chu);
+      if (v.han.length > 10) them(`viec-${v.id}`, truoc(v.han), `Hạn lúc ${v.han.slice(11)}`, chu); // việc chỉ có ngày nằm trong lời báo buổi sáng
     }
     for (const x of s.su_kien) them(`lich-${x.id}`, truoc(x.bat_dau), `Lịch lúc ${x.bat_dau.slice(11, 16)}`, x.tieu_de);
     r.sort((a, b) => (a.luc < b.luc ? -1 : 1));
-    return [...(s.ch.ten ? [{ id: "tong-ket", luc: s.ch.gio_tong_ket || "17:00", ten: "Tổng kết ngày", chu: "Mở Mây để chốt việc hôm nay" }] : []), ...r].slice(0, 60);
+    return [...(s.ch.ten ? [{ id: "sang", luc: s.ch.gio_sang || "06:00", ten: "Việc cần làm hôm nay", chu: "Mở Mây để xem việc cần làm" }, { id: "tong-ket", luc: s.ch.gio_tong_ket || "16:00", ten: "Báo cáo công việc", chu: "Mở Mây để xem báo cáo và chốt việc" }] : []), ...r].slice(0, 60);
+  }
+
+  // Nội dung hai lời báo hằng ngày, tính từ dữ liệu trong máy vào đúng lúc báo.
+  function baoNgay(id, s, nay) {
+    const hom = ngayCua(nay), k = new Kho(s, nay), mo = k.viec().filter((v) => !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai)), tre = mo.filter((v) => v.qua_han).length;
+    const ke = (ds) => ds.slice(0, 5).map((v) => (v.trang_thai === "cho_nguoi_khac" ? `Hỏi lại ${v.nguoi_lam}: ` : "") + v.tieu_de + (v.han?.startsWith(hom + "T") ? ` (${v.han.slice(11)})` : "")).join("; ") + (ds.length > 5 ? `; và ${ds.length - 5} việc khác` : "");
+    const them = tre ? `, ${tre} việc quá hạn` : "";
+    if (id === "sang") {
+      const den = mo.filter((v) => v.han && v.han.slice(0, 10) <= hom), lich = s.su_kien.filter((x) => x.bat_dau.slice(0, 10) === hom).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1));
+      return (den.length ? `${den.length} việc cần làm${them}: ${ke(den)}.` : `Chưa có việc nào đến hạn hôm nay, ${mo.length} việc đang mở.`) + (lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "");
+    }
+    const xong = new Set(s.lich_su.filter((l) => l.truong === "trang_thai" && l.moi === "hoan_thanh" && l.luc.slice(0, 10) === hom).map((l) => l.nhiem_vu_id)), da = s.viec.filter((v) => xong.has(v.id) && v.trang_thai === "hoan_thanh").length;
+    const con = mo.filter((v) => v.han && v.han.slice(0, 10) <= hom);
+    return `Đã xong ${da} việc, còn ${mo.length} việc đang mở${them}.` + (con.length ? ` Chưa xong hôm nay: ${ke(con)}.` : "") + " Mở Mây để chốt.";
   }
 
   // Khi bị đánh thức đúng giờ: những lời nhắc rơi vào phút này; nếu tin tới trễ thì lấy trong một giờ vừa qua.
   function denGio(s, nay = new Date()) {
     const n = iso(nay).slice(0, 16), tu = (phut) => { const d = new Date(nay); d.setMinutes(d.getMinutes() - phut - 1); return d; };
-    const loc = (phut) => { const d = tu(phut), dau = iso(d).slice(0, 16); return lichNhac(s, d).map((x) => (x.luc.length > 5 ? x : { ...x, luc: n.slice(0, 11) + x.luc })).filter((x) => x.luc > dau && x.luc <= n); };
+    const loc = (phut) => { const d = tu(phut), dau = iso(d).slice(0, 16); return lichNhac(s, d).map((x) => (x.luc.length > 5 ? x : { ...x, luc: n.slice(0, 11) + x.luc, chu: baoNgay(x.id, s, nay) })).filter((x) => x.luc > dau && x.luc <= n); };
     const gan = loc(1); return gan.length ? gan : loc(60);
   }
 
@@ -321,7 +335,7 @@
   }
   window.May = {
     goi: (duong, o = {}) => giaoDich((s) => ({ tra: new Kho(s).goi(duong, o), s })),
-    khoiPhuc: (chu) => { const moi = docSaoLuu(chu); return giaoDich(() => ({ s: moi })); }, docSaoLuu, taoIcs, lichNhac,
+    khoiPhuc: (chu) => { const moi = docSaoLuu(chu); return giaoDich(() => ({ s: moi })); }, docSaoLuu, taoIcs, lichNhac, thuDenGio: denGio,
     datLaiNhac: () => giaoDich((s) => ({ tra: s, s })).then((s) => { baoApp(s, false); return hang; }),
     denGio: () => giaoDich((s) => ({ tra: denGio(s), s })),
   };

@@ -10,11 +10,12 @@ window.MayNhac = (() => {
     const k = await r.json().catch(() => ({})); if (!r.ok) throw new Error(k.loi || "Máy chủ nhắc giờ đang lỗi"); return k;
   }
   const dk = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
-  // Nhắc hằng ngày được trải thành từng ngày cụ thể, đủ cho 30 ngày kể từ lần mở Mây gần nhất.
+  // Nhắc hằng ngày được trải thành từng ngày cụ thể, từ 14 đến 30 ngày kể từ lần mở Mây gần nhất.
   function moc(ds, nay = new Date()) {
-    const r = [];
-    for (const d of ds) if (d.luc.length > 5) r.push(+new Date(d.luc)); else for (let i = 0; i < NGAY; i++) { const t = new Date(nay); t.setDate(t.getDate() + i); t.setHours(+d.luc.slice(0, 2), +d.luc.slice(3), 0, 0); r.push(+t); }
-    return [...new Set(r)].filter((t) => t > +nay && t < +nay + 39 * 864e5).sort((a, b) => a - b).slice(0, 64);
+    const r = [], hang = [], gon = (a) => [...new Set(a)].filter((t) => t > +nay && t < +nay + 39 * 864e5).sort((a, b) => a - b);
+    for (const d of ds) if (d.luc.length > 5) r.push(+new Date(d.luc)); else for (let i = 0; i < NGAY; i++) { const t = new Date(nay); t.setDate(t.getDate() + i); t.setHours(+d.luc.slice(0, 2), +d.luc.slice(3), 0, 0); hang.push(+t); }
+    // Máy chủ giữ tối đa 64 giờ. Luôn dành 28 giờ cho hai lời báo hằng ngày (14 ngày), phần còn lại cho từng việc.
+    const rieng = gon(r).slice(0, 36); return gon([...rieng, ...gon(hang).slice(0, 64 - rieng.length)]);
   }
   async function nhac(ds) {
     if (Notification.permission !== "granted") return 0;
