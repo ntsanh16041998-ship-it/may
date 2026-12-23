@@ -264,19 +264,27 @@ async function ghiMuc(luu, lamLai) {
   setTimeout(() => May.guiSo().then(ve0, () => noi("Đã lưu, Mây sẽ gửi về máy tính khi kết nối được")), 8200);
 }
 const ve0 = () => { if (!$("o").value && !document.querySelector("dialog[open], main :is(input, textarea, select):focus")) return ve(); };
-// Đọc thành chữ: dùng bộ nhận giọng nói của trình duyệt nếu chạy được, không thì chỉ anh dùng micro trên bàn phím.
+// Đọc thành chữ: dùng bộ nhận giọng nói của trình duyệt. App cài từ Safari có thể bị iPhone chặn hoặc im lặng không trả chữ, khi đó chỉ anh dùng micro trên bàn phím.
+const CHO_NHAP = $("o").placeholder;
+let dangNghe = null, hongNghe = 0;
+const NHAC_PHIM = "Anh chạm vào ô nhập, bấm micro trên bàn phím iPhone rồi đọc.";
+// hien(trạng thái, chữ): "nghe" khi bắt đầu, "xong" khi kết thúc, "phim" khi phải dùng bàn phím.
+function nghe(o, hien) {
+  if (dangNghe) { const cu = dangNghe; cu.dung(); if (cu.o === o) return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || hongNghe > 1) { o.focus(); return hien("phim", NHAC_PHIM); }
+  const dau = o.value.trim(), x = new SR(); let co = false, hen;
+  const het = (kieu, chu = "") => { if (dangNghe !== n) return; dangNghe = null; clearTimeout(hen); x.onresult = x.onerror = x.onend = () => {}; hien(kieu, chu); };
+  const n = dangNghe = { o, dung: () => { het("xong"); try { x.stop(); } catch {} } };
+  x.lang = "vi-VN"; x.interimResults = true; x.continuous = false;
+  x.onresult = (e) => { co = true; hongNghe = 0; clearTimeout(hen); o.value = [dau, [...e.results].map((k) => k[0].transcript.trim()).join(" ")].filter(Boolean).join(" ").slice(0, o.maxLength > 0 ? o.maxLength : undefined); if (o.tagName === "TEXTAREA") { gian(o); ban = true; } else o.scrollLeft = o.scrollWidth; };
+  x.onerror = (e) => { if (["service-not-allowed", "not-allowed", "language-not-supported", "audio-capture"].includes(e.error)) { hongNghe = 2; o.focus(); het("phim", NHAC_PHIM); } else if (!co) het("xong", "Chưa nghe được, anh bấm lại."); };
+  x.onend = () => het("xong", co ? "" : "Chưa nghe được, anh bấm lại.");
+  hen = setTimeout(() => { hongNghe++; het("phim", "iPhone chưa trả chữ. " + NHAC_PHIM); try { x.stop(); } catch {} }, 8000);
+  hien("nghe", "Mây đang nghe…"); try { x.start(); } catch { hongNghe = 2; het("phim", NHAC_PHIM); }
+}
 function nutDoc(o) {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, chi = h("p", { className: "phu", role: "status" }); let r = null;
-  const b = h("button", { type: "button", className: "nut" }, "Đọc để ghi"), dung = () => { r = null; if (chi.textContent.startsWith("Mây đang")) chi.textContent = ""; b.textContent = "Đọc để ghi"; b.classList.remove("do"); };
-  const phim = () => { localStorage.setItem("doc:phim", "1"); chi.textContent = "Bấm nút micro trên bàn phím iPhone rồi đọc, chữ sẽ hiện vào ô này."; o.focus(); };
-  b.addEventListener("click", () => {
-    if (r) return r.stop();
-    if (!SR || localStorage.getItem("doc:phim")) return phim();
-    const dau = o.value.trim(), x = new SR(); x.lang = "vi-VN"; x.continuous = true; x.interimResults = true;
-    x.onresult = (e) => { o.value = [dau, [...e.results].map((k) => k[0].transcript.trim()).join(" ")].filter(Boolean).join(" "); gian(o); ban = true; };
-    x.onerror = (e) => { if (["service-not-allowed", "not-allowed", "language-not-supported"].includes(e.error)) phim(); else if (e.error !== "aborted") chi.textContent = "Chưa nghe được, anh thử lại."; };
-    x.onend = dung; try { x.start(); r = x; b.textContent = "Dừng đọc"; b.classList.add("do"); chi.textContent = "Mây đang nghe…"; } catch { phim(); }
-  });
+  const chi = h("p", { className: "phu", role: "status" }), b = h("button", { type: "button", className: "nut", onclick: () => nghe(o, (k, chu) => { chi.textContent = chu; b.textContent = k === "nghe" ? "Dừng đọc" : "Đọc để ghi"; b.classList.toggle("do", k === "nghe"); }) }, "Đọc để ghi");
   return h("div", { style: "margin-top:8px" }, b, chi);
 }
 function moGhi(v, xong = false, nhap = null) {
@@ -306,7 +314,7 @@ async function moViec(v) {
       h("div", { className: "chon ngay" }, dat("Hôm nay", sau(0)), dat("Ngày mai", sau(1)), dat("Thứ Hai tới", sau((8 - new Date().getDay()) % 7 || 7)), dat("Bỏ hạn", "")),
       h("label", {}, "Trạng thái", chon("trang_thai", TT)), h("label", {}, "Lĩnh vực", chon("linh_vuc", LV)), h("label", {}, "Quan trọng", chon("quan_trong", { 1: "Thấp", 2: "Vừa", 3: "Cao" })), h("label", {}, "Người làm", f("nguoi_lam", h("input", { value: v.nguoi_lam })))),
     v.han_goc && h("p", { className: "phu", style: "margin-top:8px" }, `Hạn lấy từ câu: “${v.han_goc}”`), v.lich_nhac && h("p", { className: "phu" }, "Nhắc: " + v.lich_nhac), v.buoc_tiep && h("p", { className: "phu" }, "Bước tiếp: " + v.buoc_tiep),
-    h("label", {}, "Ghi chú", f("mo_ta", h("textarea", { rows: 3, value: v.mo_ta }))),
+    h("label", {}, "Ghi chú", f("mo_ta", h("textarea", { rows: 3, value: v.mo_ta }))), nutDoc(o.mo_ta),
     khoi("Kết quả đã ghi", so.slice(0, 10).map((x) => dongSo(x))),
     h("details", {}, h("summary", {}, "Lịch sử thay đổi"), h("div", {}, ls.map((l) => h("p", { className: "phu" }, `${l.luc.slice(8, 10)}/${l.luc.slice(5, 7)} ${l.luc.slice(11, 16)} · ${TRUONG[l.truong] || l.truong}` + (["tao", "cam_ket", "nhac_lai"].includes(l.truong) ? "" : `: ${doc(l.truong, l.cu)} thành ${doc(l.truong, l.moi)}`) + ` (${l.nguon})`)))),
     h("div", { className: "chan" }, h("button", { className: "nut chinh" }, "Lưu"), RIENG && XL && v.trang_thai !== "cho_xac_nhan" && nut("Ghi kết quả", () => moGhi(v)), nguonNgoai(v) && !daDong(v) && nut("Không phải việc", () => suaViec(v, { trang_thai: "da_huy" })), v.trang_thai !== "hoan_thanh" && nut("Đã xong", () => luu({ trang_thai: "hoan_thanh", bang_chung: "Anh xác nhận" })), RIENG && !(NHAC && (APP || CAI)) && v.han && nhacLich(v.ma, `may-${v.ma}-${v.id}`, v.han, v.tieu_de))));
@@ -411,7 +419,10 @@ async function ve() {
   $("duoi").hidden = chao;
 }
 async function doi(k) { tab = k; muc = ""; tim = ""; tuan = 0; chonNgay = ""; await ve(); scrollTo(0, 0); }
+// Nút ghi âm ở mọi tab: đọc xong chữ nằm trong ô nhập để anh xem lại rồi mới gửi.
+$("mic").addEventListener("click", () => nghe($("o"), (k, chu) => { const m = $("mic"), dang = k === "nghe"; m.classList.toggle("nghe", dang); m.setAttribute("aria-pressed", String(dang)); m.setAttribute("aria-label", dang ? "Dừng ghi âm" : "Ghi âm để nhập"); $("o").placeholder = dang ? "Mây đang nghe…" : CHO_NHAP; if (chu && !dang) noi(chu, null, true); }));
 $("nhap").addEventListener("submit", lam(async () => {
+  if (dangNghe?.o === $("o")) dangNghe.dung();
   const o = $("o"), chu = o.value.trim(); if (!chu) return;
   const r = await api("noi", { chu }); o.value = "";
   thoai.push({ toi: true, chu }, { chu: r.tra_loi, viec: r.viec, ghi_nho: r.ghi_nho, goc: r.loai === "hoi" && chu }); thoai = thoai.slice(-60);
