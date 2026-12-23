@@ -19,12 +19,12 @@
 :root{color-scheme:light dark;--nen:#f4f6f5;--mat:#fff;--chu:#17211d;--phu:#5b6963;--vien:#dde4e0;--chinh:#0f6b4f;--chinh-nhat:#e2f1ea;--do:#b3321f;--do-nhat:#fbe9e5;--vang:#8a5a00;--vang-nhat:#fbf0d9}
 @media(prefers-color-scheme:dark){:root{--nen:#121715;--mat:#1c2320;--chu:#e8eeeb;--phu:#9daba5;--vien:#2e3834;--chinh:#6fcfa9;--chinh-nhat:#1d3a2f;--do:#ff9c88;--do-nhat:#43211b;--vang:#f0c56a;--vang-nhat:#3b2f14}}
 html:has(dialog[open]){overflow:hidden}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--nen);z-index:1}
+body::before{content:"";position:fixed;inset:var(--ot,0px) 0 auto;height:env(safe-area-inset-top);background:var(--nen);z-index:1}
 button,input,select,textarea,label{touch-action:manipulation}
 button{-webkit-tap-highlight-color:transparent}button:active{opacity:.65}
 *{box-sizing:border-box}
 body{margin:0;background:var(--nen);color:var(--chu);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:640px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(150px + env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top) + min(24px,env(safe-area-inset-top))) 16px calc(150px + env(safe-area-inset-bottom))}
 h1{font-size:26px;line-height:1.2;margin:4px 0 2px;letter-spacing:-.01em}
 h2{font-size:17px;margin:26px 0 8px}
 p{margin:0}
@@ -89,6 +89,7 @@ dialog::backdrop{background:#0008}
 </div>
 <dialog id="hop"></dialog>
 <script src="phan_tich.js"></script>
+<script src="nhac.js"></script>
 <script src="kho.js"></script>
 <script src="ung_dung.js"></script>
 </body>

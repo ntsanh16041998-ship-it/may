@@ -300,7 +300,7 @@ function khung() {
   r.classList.toggle("go", mo); r.style.setProperty("--kb", (mo ? Math.max(0, cao - vv.height - vv.offsetTop) : 0) + "px"); r.style.setProperty("--vh", mo ? vv.height + "px" : "100dvh");
   r.style.setProperty("--ot", (mo ? vv.offsetTop : 0) + "px"); // dải nền che dưới đồng hồ đi theo phần đang nhìn thấy
   // Lúc bàn phím mở, iPhone đẩy cả trang lên và tính luôn đoạn đó vào scrollY. Kéo về chỗ cũ một lần, ô nhập tự nâng bằng --kb.
-  if (mo && !dangGo) setTimeout(() => { if (vv.offsetTop > 1) scrollTo(scrollX, Math.max(0, scrollY - vv.offsetTop)); }, 350);
+  if (mo && !dangGo && vv.offsetTop > 1) setTimeout(() => { if (vv.offsetTop > 1) scrollTo(scrollX, Math.max(0, scrollY - vv.offsetTop)); }, 80);
   dangGo = mo;
 }
 if (vv) { vv.addEventListener("resize", khung); vv.addEventListener("scroll", khung); khung(); }

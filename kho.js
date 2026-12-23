@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.3.0";
+  const BAN = "0.4.0";
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -259,7 +259,28 @@
     return d.map(gap).join("\r\n") + "\r\n";
   }
 
-  if (typeof module !== "undefined") { module.exports = { Kho, trong, docSaoLuu, taoIcs, LoiNhap }; return; }
+  // Các lần nhắc mà app iPhone đặt sẵn với máy, để nhắc cả khi Mây đang đóng. luc là "ngày T giờ", riêng nhắc hằng ngày chỉ có "giờ".
+  function lichNhac(s, nay = new Date()) {
+    if (s.ch.tam_dung) return [];
+    const n = iso(nay).slice(0, 16), lui = (t) => { const d = new Date(t); d.setMinutes(d.getMinutes() - 30); return iso(d).slice(0, 16); }, r = [];
+    const them = (id, luc, ten, chu) => { if (luc > n) r.push({ id, luc, ten, chu }); }, truoc = (t) => (lui(t) > n ? lui(t) : t);
+    for (const v of s.viec) if (v.han && !dong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai)) {
+      const chu = v.trang_thai === "cho_nguoi_khac" ? `Hỏi lại ${v.nguoi_lam}: ${v.tieu_de}` : v.tieu_de;
+      if (v.han.length > 10) them(`viec-${v.id}`, truoc(v.han), `Hạn lúc ${v.han.slice(11)}`, chu); else them(`viec-${v.id}`, v.han + "T08:00", "Hạn hôm nay", chu);
+    }
+    for (const x of s.su_kien) them(`lich-${x.id}`, truoc(x.bat_dau), `Lịch lúc ${x.bat_dau.slice(11, 16)}`, x.tieu_de);
+    r.sort((a, b) => (a.luc < b.luc ? -1 : 1));
+    return [...(s.ch.ten ? [{ id: "tong-ket", luc: s.ch.gio_tong_ket || "17:00", ten: "Tổng kết ngày", chu: "Mở Mây để chốt việc hôm nay" }] : []), ...r].slice(0, 60);
+  }
+
+  // Khi bị đánh thức đúng giờ: những lời nhắc rơi vào phút này; nếu tin tới trễ thì lấy trong một giờ vừa qua.
+  function denGio(s, nay = new Date()) {
+    const n = iso(nay).slice(0, 16), tu = (phut) => { const d = new Date(nay); d.setMinutes(d.getMinutes() - phut - 1); return d; };
+    const loc = (phut) => { const d = tu(phut), dau = iso(d).slice(0, 16); return lichNhac(s, d).map((x) => (x.luc.length > 5 ? x : { ...x, luc: n.slice(0, 11) + x.luc })).filter((x) => x.luc > dau && x.luc <= n); };
+    const gan = loc(1); return gan.length ? gan : loc(60);
+  }
+
+  if (typeof module !== "undefined") { module.exports = { Kho, trong, docSaoLuu, taoIcs, lichNhac, denGio, LoiNhap }; return; }
 
   // ---------- IndexedDB ----------
   let moDb;
@@ -269,17 +290,31 @@
     r.onsuccess = () => { r.result.onclose = () => { moDb = null; }; ok(r.result); };
     r.onerror = () => { moDb = null; loi(new Error("Không mở được bộ nhớ của điện thoại")); };
   }));
-  async function giaoDich(f) {
+  // App iPhone giữ thêm một bản dữ liệu ngoài IndexedDB. Nếu IndexedDB trống thì lấy lại từ bản đó trước khi làm việc khác.
+  let dau;
+  const sanSang = () => (dau ??= (async () => {
+    if (!window.MayApp) return;
+    let co; await ghi((s, truoc) => { co = !!truoc; return { s: truoc }; });
+    const c = co ? null : await MayApp.docBanGiu();
+    if (c) { const s = docSaoLuu(c); await ghi(() => ({ s })); }
+  })().catch((e) => { dau = null; throw e; }));
+  // Lần lượt từng lần một, để bản ghi sau không bị bản ghi trước đè lên.
+  const NHAC = window.MayApp ?? window.MayNhac; let hang = Promise.resolve();
+  const baoApp = (s, doi) => (hang = hang.then(async () => { if (doi && window.MayApp) await MayApp.giu(JSON.stringify({ ung_dung: "may", ban: BAN, du_lieu: s })); await NHAC.nhac(lichNhac(s)); }).catch((e) => dispatchEvent(new CustomEvent("may-loi", { detail: String(e?.message || e) }))));
+  async function giaoDich(f) { await sanSang(); return ghi(f); }
+  async function ghi(f) {
     const d = await db();
     return new Promise((ok, loi) => {
-      const t = d.transaction("kho", "readwrite"), k = t.objectStore("kho"), r = k.get("chinh"); let kq, sai;
-      r.onsuccess = () => { try { const truoc = r.result, s = truoc ? structuredClone(truoc) : trong(); const x = f(s); kq = structuredClone(x.tra) ?? { ok: true }; if (JSON.stringify(x.s) !== JSON.stringify(truoc)) k.put(x.s, "chinh"); } catch (e) { sai = e; t.abort(); } };
-      t.oncomplete = () => ok(kq);
+      const t = d.transaction("kho", "readwrite"), k = t.objectStore("kho"), r = k.get("chinh"); let kq, sai, moi;
+      r.onsuccess = () => { try { const truoc = r.result, s = truoc ? structuredClone(truoc) : trong(); const x = f(s, truoc); kq = structuredClone(x.tra) ?? { ok: true }; if (JSON.stringify(x.s) !== JSON.stringify(truoc)) k.put((moi = x.s), "chinh"); } catch (e) { sai = e; t.abort(); } };
+      t.oncomplete = () => { if (moi && NHAC) baoApp(moi, true); ok(kq); };
       t.onabort = () => loi(sai ?? new Error(t.error?.name === "QuotaExceededError" ? "Điện thoại hết chỗ lưu, việc vừa rồi chưa được ghi" : "Chưa ghi được, anh thử lại"));
     });
   }
   window.May = {
     goi: (duong, o = {}) => giaoDich((s) => ({ tra: new Kho(s).goi(duong, o), s })),
-    khoiPhuc: (chu) => { const moi = docSaoLuu(chu); return giaoDich(() => ({ s: moi })); }, docSaoLuu, taoIcs,
+    khoiPhuc: (chu) => { const moi = docSaoLuu(chu); return giaoDich(() => ({ s: moi })); }, docSaoLuu, taoIcs, lichNhac,
+    datLaiNhac: () => giaoDich((s) => ({ tra: s, s })).then((s) => { baoApp(s, false); return hang; }),
+    denGio: () => giaoDich((s) => ({ tra: denGio(s), s })),
   };
 })();
