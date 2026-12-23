@@ -70,7 +70,7 @@ final class MayUITests: XCTestCase {
         dongYHeThong(["Allow Paste", "Cho phép dán"])
         co("bản vẽ khối A"); sleep(1); anh("07_dan_tin"); bam("Đóng"); co("Đóng lần nữa để bỏ"); bam("Đóng")
 
-        // Nhắc giờ và sao lưu
+        // Nhắc giờ (hai việc vừa nhập và hai báo cáo hằng ngày) và sao lưu
         bam("Cá nhân"); anh("08_ca_nhan"); moMuc("Nhắc việc"); co("Đang hẹn 4 lần nhắc"); anh("08_nhac_viec")
         bam("Cá nhân"); moMuc("Sao lưu và khôi phục")
         bam("Sao lưu")
