@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.7.0";
+  const BAN = "0.7.1", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -14,7 +14,7 @@
   const p2 = (n) => String(n).padStart(2, "0"), iso = (d) => `${ngayCua(d)}T${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
   const trong = () => ({ phien: 1, dem: 0, ch: {}, ...Object.fromEntries(BANG.map((b) => [b, []])) });
   // Việc công ty, dự án còn mở thì theo dõi hằng ngày cho tới khi có kết quả.
-  const theoDoi = (v) => ["cong_ty", "du_an"].includes(v.linh_vuc) && !dong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai);
+  const theoDoi = (v) => !dong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai);
   const dong = (v) => v.trang_thai === "hoan_thanh" || v.trang_thai === "da_huy";
 
   // Tên lịch bỏ phần ngày giờ, vì ngày giờ đã hiện riêng. Cùng quy tắc với ten_lich trong may_core.py.
@@ -210,6 +210,14 @@
         case "noi": return this.noi(o.chu, !!o.la_viec);
         case "viec/sua": { const { id, ...r } = o; return this.suaViec(id, r); }
         case "nhan-hop": {
+          // Từ 0.7.1 mọi việc vào thẳng danh sách, không phân biệt ai giao. Việc nhận từ bản trước được chỉnh theo một lần.
+          if (!s.ch.vao_thang) {
+            for (const v of s.viec) if (/^(Zalo|Outlook|Teams)$/.test(v.nguon) && !dong(v)) {
+              if (v.trang_thai === "cho_xac_nhan") this.suaViec(v.id, { trang_thai: "moi" }, "Vào thẳng danh sách");
+              if (v.nguon !== "Zalo" && v.linh_vuc === "ca_nhan") this.suaViec(v.id, { linh_vuc: "cong_ty" }, "Vào thẳng danh sách");
+            }
+            s.ch.vao_thang = true;
+          }
           const da = new Set((s.da_nhan ??= [])), ds = Array.isArray(o.viec) ? o.viec : [], moi = [];
           for (const v of ds.slice(0, 200)) {
             const ten = nfc(v?.ten).slice(0, 200), nguon = ["Zalo", "Outlook", "Teams"].includes(v?.nguon) ? v.nguon : null;
@@ -218,26 +226,35 @@
             if (this.viec().some((x) => x.tieu_de.toLowerCase() === ten.toLowerCase())) continue; // anh đã tự ghi việc này rồi
             let han = null; try { han = kiemHan(v.han); } catch {}
             const giao = v.loai === "toi_giao" || v.loai === "cho_nguoi_khac";
-            moi.push(this.themViec({ tieu_de: ten, han, nguoi_giao: giao ? this.toi : nfc(v.giao).slice(0, 80), linh_vuc: nguon !== "Zalo" && linhVuc(ten) === "ca_nhan" ? "cong_ty" : linhVuc(ten), du_an: duAn(ten), loai: ["sep_giao", "yeu_cau", "cam_ket", "mua_sam", "toi_giao"].includes(v.loai) ? v.loai : "", quan_trong: v.loai === "sep_giao" ? 3 : 2, trang_thai: "cho_xac_nhan", ly_do: `máy tính tìm thấy trong ${nguon}` }, nguon));
+            moi.push(this.themViec({ tieu_de: ten, han, nguoi_giao: giao ? this.toi : nfc(v.giao).slice(0, 80), nguoi_lam: giao ? (nfc(v.giao) !== this.toi && v.loai === "cho_nguoi_khac" && nfc(v.giao).slice(0, 80)) || "người khác" : this.toi, linh_vuc: nguon !== "Zalo" && linhVuc(ten) === "ca_nhan" ? "cong_ty" : linhVuc(ten), du_an: duAn(ten), loai: ["sep_giao", "yeu_cau", "cam_ket", "mua_sam", "toi_giao"].includes(v.loai) ? v.loai : "", quan_trong: v.loai === "sep_giao" ? 3 : 2, trang_thai: giao ? "cho_nguoi_khac" : "moi", ly_do: `máy tính tìm thấy trong ${nguon}` }, nguon));
           }
           for (const x of s.so ?? []) { const k = o.da_ghi?.[x.ma]; if (typeof k === "string" && x.tt !== "xong") { x.tt = k === "xong" ? "xong" : k === "cho" ? "mo" : "loi"; x.loi = x.tt === "loi" ? k.slice(0, 200) : ""; } }
           s.da_nhan = s.da_nhan.slice(-2000); return moi.map((v) => ({ id: v.id, tieu_de: v.tieu_de, nguon: v.nguon, han: v.han }));
         }
         // Sổ lịch sử dự án: mỗi dòng là một kết quả anh ghi. Có hạng mục thì máy tính ghi vào file Excel.
         case "so": return [...(s.so ?? [])].reverse();
-        case "so/cho": return (s.so ?? []).filter((x) => x.muc && ["cho", "mo"].includes(x.tt)).slice(0, 200).map(({ ma, muc, ngay, noi_dung }) => ({ ma, muc, ngay, noi_dung }));
+        case "so/cho": return (s.so ?? []).filter((x) => x.muc && ["cho", "mo"].includes(x.tt) && !(x.giu > +this.nay)).slice(0, 200).map(({ ma, muc, ngay, noi_dung }) => ({ ma, muc, ngay, noi_dung }));
         case "so/ghi": {
           const v = this.lay(o.id), nd = nfc(o.noi_dung).slice(0, 3000), ngay = kiemHan(o.ngay)?.slice(0, 10) ?? iso(this.nay).slice(0, 10);
           if (!nd) throw new LoiNhap("Anh nói hoặc nhập kết quả trước khi lưu");
           if (o.muc && !/^[0-9a-f]{12}$/.test(o.muc)) throw new LoiNhap("Hạng mục không đúng");
+          const truoc = { trang_thai: v.trang_thai, bang_chung: v.bang_chung, muc_excel: v.muc_excel ?? "", du_an: v.du_an };
           if (o.trang_thai && o.trang_thai !== v.trang_thai) this.suaViec(v.id, { trang_thai: o.trang_thai, ...(o.trang_thai === "hoan_thanh" && { bang_chung: nd.slice(0, 200) }) }, "Ghi kết quả");
           if (o.muc) { v.muc_excel = o.muc; v.du_an = nfc(o.du_an).slice(0, 90); }
-          const x = { id: this.id(), ma: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), nhiem_vu_id: v.id, viec: v.tieu_de, luc: iso(this.nay), ngay, noi_dung: nd, muc: o.muc || "", du_an: nfc(o.du_an).slice(0, 90), ten_muc: nfc(o.ten_muc).slice(0, 160), tt: o.muc ? "cho" : "rieng", loi: "" };
+          const x = { id: this.id(), ma: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), nhiem_vu_id: v.id, viec: v.tieu_de, luc: iso(this.nay), ngay, noi_dung: nd, muc: o.muc || "", du_an: nfc(o.du_an).slice(0, 90), ten_muc: nfc(o.ten_muc).slice(0, 160), tt: o.muc ? "cho" : "rieng", loi: "", ...(o.giu && { giu: +this.nay + GIU, truoc }) };
           (s.so ??= []).push(x); return x;
         }
         case "so/doi": { // dòng chưa ghi được thì chọn lại hạng mục, coi như dòng mới
           const x = (s.so ?? []).find((y) => y.id === +o.id); if (!x || !["loi", "rieng"].includes(x.tt) || !/^[0-9a-f]{12}$/.test(o.muc)) throw new LoiNhap("Dòng này không đổi được");
-          Object.assign(x, { ma: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), muc: o.muc, du_an: nfc(o.du_an).slice(0, 90), ten_muc: nfc(o.ten_muc).slice(0, 160), tt: "cho", loi: "" }); return x;
+          const cu = { ma: x.ma, muc: x.muc, du_an: x.du_an, ten_muc: x.ten_muc, tt: x.tt, loi: x.loi };
+          Object.assign(x, { ma: [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join(""), muc: o.muc, du_an: nfc(o.du_an).slice(0, 90), ten_muc: nfc(o.ten_muc).slice(0, 160), tt: "cho", loi: "", ...(o.giu && { giu: +this.nay + GIU, cu }) }); return x;
+        }
+        case "so/hoan": { // chạm nhầm hạng mục: chỉ lấy lại được khi dòng chưa gửi sang máy tính
+          const i = (s.so ?? []).findIndex((y) => y.id === +o.id), x = s.so?.[i]; if (!x) throw new LoiNhap("Không có dòng này");
+          if (!(x.giu > +this.nay) || x.tt !== "cho") throw new LoiNhap("Dòng đã gửi sang máy tính, không hoàn tác được nữa");
+          if (x.cu) { Object.assign(x, x.cu); delete x.cu; delete x.giu; return; }
+          s.so.splice(i, 1); const v = s.viec.find((y) => y.id === x.nhiem_vu_id); if (!v || !x.truoc) return;
+          this.suaViec(v.id, { trang_thai: x.truoc.trang_thai, bang_chung: x.truoc.bang_chung }, "Hoàn tác"); v.muc_excel = x.truoc.muc_excel; v.du_an = x.truoc.du_an; return;
         }
         case "viec/bo-qua": return this.suaViec(o.id, { trang_thai: "da_huy" }, "Anh bỏ qua đề xuất");
         case "tong-ket": return this.xongTongKet(o);
@@ -326,11 +343,11 @@
     const daGhi = new Set((s.so ?? []).filter((x) => x.luc.slice(0, 10) === hom).map((x) => x.nhiem_vu_id)), da_an = mo.filter((v) => theoDoi(v) && !(v.han && v.han.slice(0, 10) <= hom));
     if (id === "sang") {
       const den = mo.filter((v) => v.han && v.han.slice(0, 10) <= hom), lich = s.su_kien.filter((x) => x.bat_dau.slice(0, 10) === hom).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1));
-      return (den.length ? `${den.length} việc cần làm${them}: ${ke(den)}.` : `Chưa có việc nào đến hạn hôm nay, ${mo.length} việc đang mở.`) + (lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "") + (da_an.length ? ` Đang theo dõi ${da_an.length} việc công ty: ${ke(da_an)}.` : "") + xn;
+      return (den.length ? `${den.length} việc cần làm${them}: ${ke(den)}.` : `Chưa có việc nào đến hạn hôm nay, ${mo.length} việc đang mở.`) + (lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "") + (da_an.length ? ` Đang theo dõi ${da_an.length} việc: ${ke(da_an)}.` : "") + xn;
     }
     const xong = new Set(s.lich_su.filter((l) => l.truong === "trang_thai" && l.moi === "hoan_thanh" && l.luc.slice(0, 10) === hom).map((l) => l.nhiem_vu_id)), da = s.viec.filter((v) => xong.has(v.id) && v.trang_thai === "hoan_thanh").length;
     const con = mo.filter((v) => v.han && v.han.slice(0, 10) <= hom), thieu = (s.so ?? []).length ? mo.filter((v) => theoDoi(v) && !daGhi.has(v.id)).length : 0;
-    return `Đã xong ${da} việc, còn ${mo.length} việc đang mở${them}.` + (con.length ? ` Chưa xong hôm nay: ${ke(con)}.` : "") + (thieu ? ` ${thieu} việc công ty chưa ghi kết quả hôm nay.` : "") + xn + " Mở Mây để chốt.";
+    return `Đã xong ${da} việc, còn ${mo.length} việc đang mở${them}.` + (con.length ? ` Chưa xong hôm nay: ${ke(con)}.` : "") + (thieu ? ` ${thieu} việc chưa ghi kết quả hôm nay.` : "") + xn + " Mở Mây để chốt.";
   }
 
   // Khi bị đánh thức đúng giờ: những lời nhắc rơi vào phút này; nếu tin tới trễ thì lấy trong một giờ vừa qua.
