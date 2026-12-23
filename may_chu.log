@@ -1,0 +1,64 @@
+
+ ⛅️ wrangler 4.177.0
+────────────────────
+Your Worker has access to the following bindings:
+Binding                                                       Resource                  Mode
+env.MAY (HenGio)                                              Durable Object            local
+env.KHOA (Khoa)                                               Durable Object            local
+env.HOP (HopThu)                                              Durable Object            local
+env.TIENG (ChuyenTieng)                                       Durable Object            local
+env.TRANG ("https://ntsanh16041998-ship-it.github...")        Environment Variable      local
+env.NOI_THU ("(hidden)")                                      Environment Variable      local
+env.THE_BAM ("(hidden)")                                      Environment Variable      local
+
+⎔ Starting local server...
+[wrangler:info] Ready on http://localhost:8787
+[wrangler:info] GET /khoa 200 OK (214ms)
+[wrangler:info] GET /khoa 200 OK (6ms)
+[wrangler:info] GET /khoa 200 OK (6ms)
+[wrangler:info] POST /dat 403 Forbidden (4ms)
+[wrangler:info] POST /dat 400 Bad Request (5ms)
+[wrangler:info] POST /dat 400 Bad Request (5ms)
+[wrangler:info] POST /dat 400 Bad Request (5ms)
+[wrangler:info] POST /dat 200 OK (10ms)
+[wrangler:info] POST /dat 400 Bad Request (4ms)
+[wrangler:info] POST /dat 400 Bad Request (4ms)
+[wrangler:info] POST /dat 400 Bad Request (4ms)
+[wrangler:info] POST /dat 200 OK (9ms)
+[wrangler:info] POST /dat 200 OK (9ms)
+[wrangler:info] POST /dat 200 OK (9ms)
+[wrangler:info] POST /dat 200 OK (8ms)
+[wrangler:info] POST /xoa 200 OK (7ms)
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mUncaught Error: Dịch vụ thông báo báo 500 Error[0m
+
+      at alarm (file:///home/runner/work/may/may/may_chu/src/index.js:51:70)
+
+
+[31m✘ [41;31m[[41;97mERROR[41;31m][0m [1mUncaught Error: Dịch vụ thông báo báo 500 [0m
+
+
+[wrangler:info] POST /thu 200 OK (12ms)
+[wrangler:info] POST /thu 200 OK (6ms)
+[wrangler:info] POST /hop/gui 403 Forbidden (28ms)
+[wrangler:info] POST /hop/lay 403 Forbidden (3ms)
+[wrangler:info] POST /hop/lay 403 Forbidden (4ms)
+[wrangler:info] POST /hop/lay 200 OK (7ms)
+[wrangler:info] POST /hop/gui 200 OK (6ms)
+[wrangler:info] POST /dat 200 OK (8ms)
+[wrangler:info] POST /hop/lay 200 OK (5ms)
+[wrangler:info] POST /hop/gui 200 OK (14ms)
+[wrangler:info] POST /hop/lay 200 OK (6ms)
+[wrangler:info] POST /hop/gui 200 OK (6ms)
+[wrangler:info] POST /hop/gui 400 Bad Request (4ms)
+[wrangler:info] POST /hop/gui 400 Bad Request (4ms)
+[wrangler:info] POST /hop/gui 400 Bad Request (3ms)
+[wrangler:info] POST /hop/gui 400 Bad Request (6ms)
+[wrangler:info] POST /hop/gui-ve 200 OK (11ms)
+[wrangler:info] POST /hop/lay-ve 200 OK (5ms)
+[wrangler:info] POST /hop/lay 200 OK (4ms)
+[wrangler:info] POST /hop/gui-ve 403 Forbidden (3ms)
+[wrangler:info] POST /hop/gui-ve 403 Forbidden (3ms)
+[wrangler:info] POST /hop/lay-ve 403 Forbidden (4ms)
+[wrangler:info] POST /hop/xoa 200 OK (12ms)
+[wrangler:info] POST /hop/lay 200 OK (5ms)
+[wrangler:info] POST /hop/lay-ve 200 OK (5ms)
