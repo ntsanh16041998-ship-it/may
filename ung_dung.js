@@ -143,6 +143,7 @@ const MAN = {
       h("h2", {}, "Hệ thống"), h("div", { className: "nhom" }, h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, s.tam_dung ? "Việc tự động đang tạm dừng" : "Việc tự động đang chạy"), nut(s.tam_dung ? "Chạy tiếp" : "Tạm dừng", async () => { await api("cau-hinh", { tam_dung: !s.tam_dung }); await ve(); })),
         s.gio_sang && h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, "Báo việc cần làm lúc"), h("input", { type: "time", value: s.gio_sang, "aria-label": "Báo việc cần làm lúc", style: "width:auto", onchange: lam(async (e) => { await api("cau-hinh", { gio_sang: e.target.value }); noi("Đã lưu giờ báo buổi sáng"); }) })),
         h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, "Báo cáo công việc lúc"), h("input", { type: "time", value: s.gio_tong_ket, "aria-label": "Báo cáo công việc lúc", style: "width:auto", onchange: lam(async (e) => { await api("cau-hinh", { gio_tong_ket: e.target.value }); noi("Đã lưu giờ báo cáo"); }) })),
+        !RIENG && !s.mau && h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, "Gửi việc sang Mây trên iPhone"), h("p", { className: "phu" }, s.iphone ? "Lần gửi gần nhất: " + ngay(s.iphone.slice(0, 16)) : "Chỉ gửi tên việc, người giao, hạn, nguồn, đã mã hóa. Bắt đầu gửi khi anh hiện mã ghép."), h("div", { className: "hang" }, nut("Hiện mã ghép iPhone", async () => { const { ma } = await api("ma-ghep", {}); mo("Mã ghép iPhone", h("p", {}, "Trên iPhone, mở Mây, vào Cá nhân, nhập mã này rồi bấm Ghép. Không gửi mã cho người khác."), h("p", { style: "font:600 22px/1.7 ui-monospace,Consolas,monospace;margin:14px 0" }, ma)); })))),
         h("div", { className: "dong" }, h("div", { className: "than phu" }, h("p", {}, trangThaiNguon(s)), h("p", {}, `Đã tiếp nhận ${s.so_tin} tin`), h("p", {}, s.sao_luu ? "Sao lưu gần nhất: " + ngay(s.sao_luu.slice(0, 16)) : s.mau ? "Bản dữ liệu giả không sao lưu" : "Chưa có bản sao lưu"), h("p", {}, "Phiên bản " + s.ban))))];
   },
 };
@@ -232,18 +233,26 @@ function chonKhoiPhuc() {
   }) });
   document.body.append(i); i.click();
 }
-async function batNhac() { const t = await NHAC.xinNhac(); await ve(); if (t.quyen === "bat") noi("Đã bật nhắc"); }
+async function batNhac() { const t = await NHAC.xinNhac(); await May.noiNhac?.().catch(() => {}); await ve(); if (t.quyen === "bat") noi("Đã bật nhắc"); }
 async function dongNhac() {
   const t = await NHAC.trangThaiNhac();
   return h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, t.quyen === "bat" ? `Mây nhắc cả khi đang đóng. Đang hẹn ${t.so} lần nhắc.${t.cho ? " Có thay đổi chưa gửi được vì mất mạng." : ""}` : t.quyen === "tat" ? "Thông báo của Mây đang bị tắt. Anh bật lại trong Cài đặt iPhone, mục Thông báo, Mây." : "Mây chưa được phép hiện thông báo nên không nhắc được."),
     !APP && h("p", { className: "phu" }, "Mây chỉ gửi giờ cần nhắc lên máy chủ, không gửi tên việc."),
     h("div", { className: "hang" }, t.quyen === "tat" ? APP && nut("Mở Cài đặt", () => APP.moCaiDat(), "chinh") : t.quyen !== "bat" ? nut("Bật nhắc", batNhac, "chinh") : !APP && [nut("Gửi thử", async () => { await NHAC.thu(); noi("Đã gửi, vài giây nữa sẽ hiện"); }), nut("Tắt nhắc", async () => { await NHAC.tatNhac(); await ve(); })])));
 }
+async function dongHop_() {
+  const c = await May.hop();
+  if (c) return h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, `Đang nhận việc từ máy tính: Zalo, Outlook, Teams. Lần nhận gần nhất: ${ngay(new Date(c.luc - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16))}.`), h("p", { className: "phu" }, "Nội dung được mã hóa trên máy tính, máy chủ không đọc được."),
+    h("div", { className: "hang" }, nut("Nhận ngay", async () => { const m = await May.nhanHop(); await ve(); noi(m?.length ? `Có ${m.length} việc mới chờ anh xác nhận` : "Chưa có việc mới"); }), nut("Ngắt", async () => { await May.ngatHop(); await ve(); noi("Đã ngắt với máy tính"); }))));
+  return h("form", { className: "dong", onsubmit: lam(async (e) => { const m = await May.ghepHop(e.target.ma.value); await ve(); noi(`Đã ghép với máy tính${m.length ? `, có ${m.length} việc chờ xác nhận` : ""}`); }) }, h("div", { className: "than" }, h("label", { style: "margin:0" }, "Nhận việc từ Zalo, Outlook, Teams trên máy tính", h("input", { name: "ma", required: true, maxLength: 40, placeholder: "Mã ghép 28 ký tự", autocomplete: "off", autocapitalize: "characters", spellcheck: false })),
+    h("p", { className: "phu" }, "Trên máy tính, anh mở Mây, vào Cá nhân, bấm Hiện mã ghép iPhone."), h("div", { className: "hang" }, h("button", { className: "nut chinh" }, "Ghép"))));
+}
 async function mucRieng(s) {
   const n = new Date(), hom = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
   return [h("h2", {}, "Sao lưu và nhắc giờ"), h("div", { className: "nhom" },
     h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, "Lưu một tệp vào ứng dụng Tệp hoặc iCloud Drive. Ai có tệp này đều đọc được nội dung."), h("div", { className: "hang" }, nut("Sao lưu", saoLuu), nut("Khôi phục", chonKhoiPhuc)))),
     NHAC && (APP || CAI) ? await dongNhac() : h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, `Khi Mây đóng, iPhone không cho Mây tự nhắc. Thêm lịch lặp hằng ngày để ứng dụng Lịch nhắc anh lúc ${s.gio_tong_ket}.`), h("div", { className: "hang" }, nut("Thêm nhắc tổng kết", () => giaoTep("nhac_tong_ket.ics", May.taoIcs({ uid: "may-tong-ket", han: `${hom}T${s.gio_tong_ket}`, ten: "Mở Mây để tổng kết ngày", hang_ngay: true }), "text/calendar"))))),
+    May.hop && await dongHop_(),
     h("form", { className: "dong", style: "align-items:end", onsubmit: lam(async (e) => { await api("dat-ten", { ten: e.target.ten.value }); await ve(); }) }, h("label", { className: "than", style: "margin:0" }, "Tên của anh", h("input", { name: "ten", value: s.ten_toi, maxLength: 40, required: true })), h("button", { className: "nut" }, "Đổi")))];
 }
 async function moDanTin() {
@@ -265,7 +274,10 @@ if (RIENG) {
   navigator.storage?.persist?.().catch(() => {}); // xin iPhone giữ dữ liệu lâu dài; không chắc được chấp nhận nên vẫn cần sao lưu
   if (NHAC) {
     addEventListener("may-loi", (e) => { if (APP) baoLoi("Chưa giữ được bản dự phòng hoặc chưa đặt được nhắc. " + e.detail); }); // bản Safari mất mạng thì hiện ở mục Cá nhân, lần mở sau gửi lại
-    const nhac = () => { if (!document.hidden) May.datLaiNhac().catch(() => {}); }; nhac(); document.addEventListener("visibilitychange", nhac); addEventListener("online", nhac);
+    const nhac = () => {
+      if (document.hidden) return; May.datLaiNhac().catch(() => {});
+      May.nhanHop?.().then(async (m) => { if (!m?.length) return; noi(`Có ${m.length} việc mới chờ anh xác nhận`); if (!$("o").value && !document.querySelector("dialog[open], main :is(input, textarea, select):focus")) await ve(); }).catch(() => {});
+    }; nhac(); document.addEventListener("visibilitychange", nhac); addEventListener("online", nhac);
   }
   if (!APP && "serviceWorker" in navigator) {
     const cu = !!navigator.serviceWorker.controller; let dk;
