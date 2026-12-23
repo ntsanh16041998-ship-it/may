@@ -159,10 +159,11 @@ const MAN = {
   },
   async may() {
     const moi = new Map(thoai.some((t) => t.viec?.length) ? (await lay("viec")).map((v) => [v.id, v]) : []); // lấy lại trạng thái mới nhất của việc trong hội thoại
-    return [h("h1", {}, "Mây AI"), !thoai.length && [h("p", { className: "phu" }, "Bản này hiểu theo quy tắc, xử lý tại máy, chưa nối AI. Anh bấm một câu mẫu rồi sửa lại:"),
-        h("div", { className: "chon" }, ["chiều mai gửi hồ sơ dự án A", "chi 45k cà phê", "họp giao ban 9h sáng mai", "ghi nhớ: ", "đang chờ ai", "tìm hồ sơ"].map((c) => h("button", { type: "button", onclick: () => { $("o").value = c; $("o").focus(); } }, c.trim())))],
+    const ai = RIENG && May.ai ? (await May.ai())?.bat : false;
+    return [h("h1", {}, "Mây AI"), !thoai.length && [h("p", { className: "phu" }, ai ? "Câu hỏi do AI trên máy tính của anh trả lời, chỉ từ dữ liệu của Mây. Máy tính cần bật và mở Mây. Anh bấm một câu mẫu rồi sửa lại:" : "Mây đang trả lời theo quy tắc, chưa dùng AI. Anh bấm một câu mẫu rồi sửa lại:"),
+        h("div", { className: "chon" }, [...(ai ? ["dự án Cao tốc đang tới đâu", "tuần này tôi cần làm gì trước"] : []), "chiều mai gửi hồ sơ dự án A", "chi 45k cà phê", "họp giao ban 9h sáng mai", "ghi nhớ: ", "đang chờ ai", "tìm hồ sơ"].map((c) => h("button", { type: "button", onclick: () => { $("o").value = c; $("o").focus(); } }, c.trim())))],
       RIENG && h("div", { className: "hang" }, nut("Dán tin nhắn để Mây đọc", moDanTin)),
-      h("div", { role: "log", "aria-live": "polite", style: "margin-top:12px" }, thoai.map((t) => h("div", {}, h("p", { className: "loi-noi" + (t.toi ? " toi" : "") }, t.chu), t.viec?.length ? h("div", { className: "nhom" }, t.viec.map((v) => dongViec(moi.get(v.id) || v))) : null, t.ghi_nho?.map((g) => h("p", { className: "loi-noi" }, g.chu)), t.goc && h("div", { className: "hang" }, nut("Lưu thành việc", async () => { const r = await api("noi", { chu: t.goc, la_viec: true }); delete t.goc; thoai.push({ chu: r.tra_loi, viec: r.viec }); await ve(); scrollTo(0, document.body.scrollHeight); })))))];
+      h("div", { role: "log", "aria-live": "polite", style: "margin-top:12px" }, thoai.map((t) => h("div", {}, h("p", { className: "loi-noi" + (t.toi ? " toi" : "") }, t.chu), t.phu && h("p", { className: "phu" }, t.phu), t.viec?.length ? h("div", { className: "nhom" }, t.viec.map((v) => dongViec(moi.get(v.id) || v))) : null, t.ghi_nho?.map((g) => h("p", { className: "loi-noi" }, g.chu)), t.goc && h("div", { className: "hang" }, nut("Lưu thành việc", async () => { const r = await api("noi", { chu: t.goc, la_viec: true }); delete t.goc; thoai.push({ chu: r.tra_loi, viec: r.viec }); await ve(); scrollTo(0, document.body.scrollHeight); })))))];
   },
   async lich() {
     const d = await lay("lich"), hom = ngaySo(0), m = new Map(), them = (k, x, v) => { const c = m.get(k) || []; c.push([v, x]); m.set(k, c); };
@@ -406,7 +407,8 @@ async function dongNhac() {
 async function dongHop_() {
   const c = await May.hop();
   if (c) return h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, `Đang nhận việc từ máy tính: Zalo, Outlook, Teams. Lần nhận gần nhất: ${ngay(new Date(c.luc - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16))}.`), h("p", { className: "phu" }, "Nội dung được mã hóa trên máy tính, máy chủ không đọc được."),
-    h("div", { className: "hang" }, nut("Nhận ngay", async () => { const m = await May.nhanHop(); await ve(); noi(m?.length ? `Có ${m.length} việc mới` : "Chưa có việc mới"); }), nut("Ngắt", async () => { await May.ngatHop(); await ve(); noi("Đã ngắt với máy tính"); }))));
+    h("div", { className: "hang" }, nut("Nhận ngay", async () => { const m = await May.nhanHop(); await ve(); noi(m?.length ? `Có ${m.length} việc mới` : "Chưa có việc mới"); }), nut("Ngắt", async () => { await May.ngatHop(); await ve(); noi("Đã ngắt với máy tính"); })),
+    await (async () => { const { bat } = await May.ai(); return [h("p", { style: "margin-top:14px" }, bat ? "Tab Mây AI đang dùng AI trên máy tính của anh" : "Tab Mây AI đang trả lời theo quy tắc"), h("p", { className: "phu" }, "Mỗi câu hỏi gửi kèm việc, lịch, kết quả, thu chi và ghi nhớ liên quan sang máy tính, đã mã hóa. Không dịch vụ nào đọc được."), h("div", { className: "hang" }, nut(bat ? "Tắt AI" : "Bật AI", async () => { await May.datAI(!bat); await ve(); }))]; })()));
   return h("form", { className: "dong", onsubmit: lam(async (e) => { const m = await May.ghepHop(e.target.ma.value); await ve(); noi(`Đã ghép với máy tính${m.length ? `, có ${m.length} việc mới` : ""}`); }) }, h("div", { className: "than" }, h("label", { style: "margin:0" }, "Nhận việc từ Zalo, Outlook, Teams trên máy tính", h("input", { name: "ma", required: true, maxLength: 40, placeholder: "Mã ghép 28 ký tự", autocomplete: "off", autocapitalize: "characters", spellcheck: false })),
     h("p", { className: "phu" }, "Trên máy tính, anh mở Mây, vào Cá nhân, bấm Hiện mã ghép iPhone."), h("div", { className: "hang" }, h("button", { className: "nut chinh" }, "Ghép"))));
 }
@@ -442,7 +444,7 @@ if (RIENG) {
   }
 }
 
-let luot = 0;
+let luot = 0, dangHoi = false;
 async function ve() {
   const l = ++luot, t = tab; let con;
   try { con = await MAN[t](); } catch (e) { con = [h("p", { className: "bao do", role: "alert" }, e.message + (RIENG ? "" : ". Anh mở lại cửa sổ Mây trên máy rồi thử lại.")), nut("Thử lại", ve)]; }
@@ -458,9 +460,20 @@ $("mic").addEventListener("click", () => nghe($("o"), (k, chu) => { const m = $(
 $("nhap").addEventListener("submit", lam(async () => {
   if (dangNghe?.o === $("o")) dangNghe.dung();
   const o = $("o"), chu = o.value.trim(); if (!chu) return;
-  const r = await api("noi", { chu }); o.value = "";
-  thoai.push({ toi: true, chu }, { chu: r.tra_loi, viec: r.viec, ghi_nho: r.ghi_nho, goc: r.loai === "hoi" && chu }); thoai = thoai.slice(-60);
-  tab = "may"; await ve(); scrollTo(0, document.body.scrollHeight);
+  const cuoi = async () => { thoai = thoai.slice(-60); await ve(); if (tab === "may") scrollTo(0, document.body.scrollHeight); };
+  let doi = null, ghiChu = "";
+  const x = RIENG && May.xet ? await May.xet(chu) : {};
+  if (x.tra) { o.value = ""; thoai.push({ toi: true, chu }, { chu: x.tra.tra_loi, viec: x.tra.viec, goc: chu, ai: true }); tab = "may"; return cuoi(); }
+  if (x.hoi && (await May.ai())?.bat) {
+    if (dangHoi) return noi("Mây đang trả lời câu trước, anh chờ một chút");
+    dangHoi = true; const truoc = []; for (let i = 1; i < thoai.length; i++) if (thoai[i].ai && thoai[i - 1].toi) truoc.push({ hoi: thoai[i - 1].chu, dap: thoai[i].chu });
+    o.value = ""; doi = { chu: "Mây đang xem dữ liệu của anh…" }; thoai.push({ toi: true, chu }, doi); tab = "may"; await cuoi();
+    try { const r = await May.hoiAI(chu, truoc.slice(-2)); if (r && !r.ghi) { Object.assign(doi, { chu: r.tra_loi, viec: r.viec, goc: chu, ai: true }); return await cuoi(); } }
+    catch (e) { ghiChu = e.message + ", nên Mây trả lời theo cách tra từ khóa."; } finally { dangHoi = false; }
+  }
+  let r; try { r = await api("noi", { chu, ...(ghiChu && { la_hoi: true }) }); } catch (e) { if (doi) { doi.chu = e.message; await cuoi(); } throw e; }
+  if (!doi) { o.value = ""; doi = {}; thoai.push({ toi: true, chu }, doi); tab = "may"; }
+  Object.assign(doi, { chu: r.tra_loi, viec: r.viec, ghi_nho: r.ghi_nho, goc: r.loai === "hoi" && chu, phu: ghiChu }); await cuoi();
 }));
 // Khi bàn phím điện thoại mở: nâng ô nhập và hộp thoại lên trên bàn phím, ẩn thanh điều hướng cho rộng chỗ.
 const vv = window.visualViewport;

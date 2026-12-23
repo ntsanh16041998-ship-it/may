@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.7.5", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
+  const BAN = "0.8.0", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -15,6 +15,9 @@
   const trong = () => ({ phien: 1, dem: 0, ch: {}, ...Object.fromEntries(BANG.map((b) => [b, []])) });
   // Việc công ty, dự án còn mở thì theo dõi hằng ngày cho tới khi có kết quả.
   const theoDoi = (v) => !dong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai);
+  const kd = (x) => String(x ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
+  const TU_CHUNG = new Set("co gi nao la cua cho toi anh chi may cac nhung da dang chua khong duoc va voi trong ngay hom nay viec cong du an ho so den toi dau roi the thi con ra sao bao nhieu ai khi khu kcn kdc tdc duong hang muc".split(" "));
+  const tuRieng = (x) => [...new Set(kd(x).split(" ").filter((t) => t && !TU_CHUNG.has(t) && (t.length > 1 || /\d/.test(t))))];
   const dong = (v) => v.trang_thai === "hoan_thanh" || v.trang_thai === "da_huy";
 
   // Tên lịch bỏ phần ngày giờ, vì ngày giờ đã hiện riêng. Cùng quy tắc với ten_lich trong may_core.py.
@@ -114,10 +117,10 @@
         trang_thai: pt.do_chac < 0.8 ? "cho_xac_nhan" : giao ? "cho_nguoi_khac" : "moi", hoi_thoai, buoc_tiep: giao ? "Kiểm tra phản hồi khi gần đến hạn" : "", lich_nhac: loai === "mua_sam" ? "Đề xuất: trước giờ về nhà" : "" }, src).id, true];
     }
 
-    noi(chu, laViec = false) { // laViec: anh bấm "Lưu thành việc", nên không coi là câu hỏi nữa
+    noi(chu, laViec = false, laHoi = false) { // laViec: anh bấm "Lưu thành việc", nên không coi là câu hỏi nữa
       const s = nfc(chu).slice(0, 5000), t = s.toLowerCase(), nay = this.nay;
       if (!s) throw new LoiNhap("Anh chưa nhập nội dung");
-      if (!laViec) { const [hoi, ngay] = cauHoi(s, nay); if (hoi) return { loai: "hoi", ...this.traLoiHoi(hoi, ngay) }; }
+      if (!laViec) { const [hoi, ngay] = cauHoi(s, nay); if (hoi || laHoi) return { loai: "hoi", ...this.traLoiHoi(hoi || "khac", ngay) }; }
       let m = /^(?:tìm|tra) (.+)/u.exec(t);
       if (m && !laViec) return { loai: "hoi", ...this.tim(m[1]) };
       m = /^(?:ghi nhớ|nhớ là|nhớ rằng)[: ]+(.+)/iu.exec(s);
@@ -158,6 +161,101 @@
       const TEN = { xong: "đã vào Excel", cho: "đang chờ máy tính ghi", loi: "chưa ghi được", rieng: "chỉ lưu trong Mây" }, loai = (x) => (x.tt === "mo" ? "cho" : x.tt), dem = {}; for (const x of ds) dem[loai(x)] = (dem[loai(x)] || 0) + 1;
       return { tra_loi: `Mây đã lưu ${ds.length} dòng kết quả${khi}: ${Object.keys(TEN).filter((k) => dem[k]).map((k) => `${dem[k]} ${TEN[k]}`).join(", ")}.${ds.length > 5 ? " 5 dòng mới nhất:" : ""}`, viec: [],
         ghi_nho: ds.slice(0, 5).map((x) => ({ chu: [nd(x.ngay), x.du_an, x.ten_muc, x.noi_dung].filter(Boolean).join(" · ") + `. ${x.tt === "mo" ? "File Excel đang mở, máy tính chờ để ghi" : TEN[x.tt][0].toUpperCase() + TEN[x.tt].slice(1)}${x.tt === "loi" && x.loi ? ": " + x.loi : ""}.` })) };
+    }
+    // Câu có vẻ là câu hỏi thì đưa cho AI; câu giao việc giữ nguyên cách ghi tại máy.
+    laHoi(chu) {
+      const s = nfc(chu).toLowerCase(), t = s.replace(/[?!.,]+/g, " ").trim(), c = (r) => new RegExp(`(?<![\\p{L}])(?:${r})(?![\\p{L}])`, "u").test(t);
+      if (/^(?:ghi nhớ|nhớ là|nhớ rằng)/u.test(t)) return false;
+      if (s.endsWith("?") || cauHoi(s, this.nay)[0] || /^(?:tìm|tra|tóm tắt|liệt kê|cho (?:tôi|anh|mình) (?:biết|xem)) /u.test(t) || c("tới đâu|đến đâu|ra sao|thế nào|bao nhiêu|bao giờ|khi nào|vì sao|tại sao|sao rồi|thì sao")) return true;
+      if (/^(?:hỏi|nhắc|nhờ|bảo|gửi|kiểm tra|rà soát|soạn|lập|chuẩn bị|hoàn thành|hoàn thiện|duyệt|chỉnh|sửa|cập nhật|gọi|nộp|in|ký|trình|báo cáo|đặt|viết|đọc|chuyển|xử lý|bổ sung|theo dõi|lưu|ghi)(?![\p{L}])/u.test(t)) return false;
+      return c("gì(?! (?:đó|đấy)(?![\\p{L}]))|nào|ai|đâu|mấy") || /(?<![\p{L}])(?:chưa|không|ko|hả|nhỉ)$/u.test(t);
+    }
+    // Dữ liệu gửi kèm câu hỏi cho AI. Không có tin nhắn, thư nguyên văn. Mục nào nhiều thì ưu tiên dòng khớp chữ trong câu hỏi, rồi tới dòng mới.
+    // Câu nào tra được chắc chắn từ danh sách việc, lịch thì app tự trả lời; chỉ câu còn lại mới đưa cho AI.
+    xet(cau, excel) {
+      if (!this.laHoi(cau)) return { hoi: false };
+      const loai = cauHoi(cau, this.nay)[0]; if (["so", "ngay", "cho", "sep", "mua"].includes(loai) || /^(?:tìm|tra) /iu.test(cau)) return { hoi: false };
+      const tra = this.traViec(cau, excel); return tra ? { hoi: true, tra } : { hoi: !loai || loai === "khac" };
+    }
+    // Tên dự án được nhắc trong câu: dự án khớp nhiều chữ riêng nhất.
+    duAnTrong(cau, excel) {
+      const t = ` ${kd(cau)} `, ten = new Map(); for (const x of [...excel.map((x) => x[1]), ...(this.s.so ?? []).map((x) => x.du_an), ...this.s.viec.map((x) => x.du_an)]) if (x) ten.set(kd(x), tuRieng(x));
+      const diem = [...ten].map(([k, ds]) => [k, ds.filter((w) => t.includes(` ${w} `)), ds.length]).filter(([, khop, dai]) => khop.some((w) => /[a-z]/.test(w)) && khop.length * 3 >= dai), cao = Math.max(0, ...diem.map((x) => x[1].length));
+      return diem.filter((x) => x[1].length === cao).map((x) => x[0]);
+    }
+    thuocDuAn(duAn, ten, chu = "") {
+      const c = kd(ten), n = ` ${kd(chu)} `;
+      return duAn.some((k) => { const t = tuRieng(k); return c === k || (c && (k.includes(c) || c.includes(k))) || (t.length && t.every((w) => n.includes(` ${w} `))); });
+    }
+    traViec(cau, excel) {
+      let t = " " + nfc(cau).toLowerCase().replace(/[?!.,;:]+/g, " ") + " "; const bo = (r) => { const m = new RegExp(`(?<![\\p{L}\\p{N}])(?:${r})(?![\\p{L}\\p{N}])`, "giu"), co = m.test(t); t = t.replace(m, " "); return co; };
+      if (/^ (?:xóa|xoá|hủy|huỷ|bỏ|sửa|đổi|dời|đánh dấu|gửi mail|gửi thư|nhắn) /u.test(t)) return { tra_loi: "Mây chưa tự làm được việc đó. Anh mở việc hoặc lịch cần đổi để sửa trong app, hoặc bấm Lưu thành việc nếu cần ghi lại.", viec: [] };
+      const nay = this.nay, hn = iso(nay).slice(0, 10), nd = (x) => `${x.slice(8, 10)}/${x.slice(5, 7)}`, duAn = this.duAnTrong(cau, excel), mo = this.viec().filter((v) => v.trang_thai !== "cho_xac_nhan" || v.nguon);
+      const cuoi = cong(ngayCua(nay), 6 - ((nay.getDay() + 6) % 7)), tuan = bo("(?:trong |cả )?tuần này"), homNay = bo("hôm nay"), mai = !tuan && bo("ngày mai|sáng mai|chiều mai|mai"), ngayMai = cong(ngayCua(nay), 1);
+      const lich = bo("(?:cuộc |buổi |lịch )?họp|lịch"), viec = bo("(?:công )?việc|nhiệm vụ|đầu việc"), giao = bo("giao(?: cho)?"), cho = bo("chờ"), gd = bo("(?:của |trong )?gia đình|việc nhà|ở nhà"), ct = bo("công ty"), tre = bo("quá hạn|trễ hạn|trễ"), truoc = bo("(?:làm )?gì trước|trước tiên|ưu tiên|quan trọng nhất|gấp nhất|gấp|trước"), tinh = duAn.length > 0 && bo("tình hình|tiến độ|tóm tắt|diễn biến|(?:tới|đến) đâu|ra sao|(?:như )?thế nào|sao rồi|mới nhất|có gì mới|giúp"), chua = bo("chưa xong|còn lại|dở dang|đang mở|còn mở|tồn đọng"), lam = bo("cần làm|phải làm|cần xử lý|phải xử lý|làm");
+      // Người được nhắc: so cả dấu, để "Lan" không lẫn với "lần".
+      const nguoi = [...new Set(mo.flatMap((v) => [v.nguoi_giao, v.nguoi_lam]).concat(this.s.danh_ba.map((x) => x.ten)).filter((x) => x && x !== this.toi))].filter((x) => { const a = nfc(x).toLowerCase().replace(/\(.*?\)/g, "").trim(), c = a.split(" ").at(-1); return [a, c].some((y) => y.length > 1 && t.includes(` ${y} `)); });
+      for (const x of nguoi) for (const w of nfc(x).toLowerCase().replace(/\(.*?\)/g, "").split(" ")) bo(w); for (const k of duAn) { const w = new Set(k.split(" ")); t = t.split(" ").filter((x) => !w.has(kd(x))).join(" ") + " "; }
+      bo("dự án|kcn|kdc|tđc|khu|tôi|anh|chị|em|mình|mây|cho|của|có|những|các|nào|gì|mấy|bao nhiêu|cái|cần|phải|còn|đang|đã|là|không|chưa|hả|vậy|thế|ạ|nhỉ|ai|với|về|thì|cuộc|buổi|trong|ở|bên|hết|tất cả|liệt kê|biết|xem|nữa|và|được|bị|này|rồi|hiện|nay|giờ");
+      if (t.trim()) return null; // còn chữ chưa hiểu thì để AI trả lời, không đoán
+      if (tinh && (lich || giao || nguoi.length || tre || tuan || homNay || mai)) return null;
+      const kem = (v) => (v.han ? (v.qua_han ? `quá hạn từ ${nd(v.han)}` : `hạn ${nd(v.han)}${v.han.length > 10 ? " " + v.han.slice(11, 16) : ""}`) : "chưa có hạn"), ke = (ds) => ds.slice(0, 8).map((v) => `- ${v.tieu_de}: ${kem(v)}`).join("\n") + (ds.length > 8 ? `\n- và ${ds.length - 8} việc khác` : ""), tra = (dau, ds, them = "") => ({ tra_loi: dau + (ds.length ? ":\n" + ke(ds) : ".") + them, viec: ds.slice(0, 8) });
+      if (lich && !viec && !giao && !nguoi.length && (tuan || mai || homNay)) {
+        const [a, b, ten] = tuan ? [hn, cuoi, "Từ hôm nay đến Chủ nhật"] : mai ? [ngayMai, ngayMai, "Ngày mai"] : [hn, hn, "Hôm nay"], hop = /họp/iu.test(cau), ds = this.s.su_kien.filter((x) => x.bat_dau.slice(0, 10) >= a && x.bat_dau.slice(0, 10) <= b && (!hop || /họp/iu.test(x.tieu_de)) && (!duAn.length || this.thuocDuAn(duAn, "", x.tieu_de))).sort((x, y) => (x.bat_dau < y.bat_dau ? -1 : 1));
+        return { tra_loi: ds.length ? `${ten} anh có ${ds.length} ${hop ? "cuộc họp" : "lịch"}:\n` + ds.map((x) => `- ${nd(x.bat_dau)} ${x.bat_dau.slice(11, 16)}: ${x.tieu_de}`).join("\n") : `${ten} anh không có ${hop ? "cuộc họp" : "lịch"} nào trong Mây.`, viec: [] };
+      }
+      if (tinh) { // tình hình dự án: các dòng mới nhất đúng như đã ghi, không để AI chọn vì AI hay sót dòng quan trọng
+        const nk = excel.filter((x) => this.thuocDuAn(duAn, x[1])), chuaGhi = [...(this.s.so ?? [])].reverse().filter((x) => x.tt !== "xong" && this.thuocDuAn(duAn, x.du_an)), v = mo.filter((x) => this.thuocDuAn(duAn, x.du_an, x.tieu_de + " " + x.mo_ta));
+        const dg = [...chuaGhi.map((x) => [x.ngay, 0, x.ten_muc, x.noi_dung, null]), ...nk].sort((a, b) => ((a[0] ?? "") < (b[0] ?? "") ? 1 : (a[0] ?? "") > (b[0] ?? "") ? -1 : 0)).slice(0, 6); if (!dg.length && !v.length) return null;
+        return { tra_loi: (dg.length ? "Mới nhất trong nhật ký dự án:\n" + dg.map((x) => `- ${x[0] ? nd(x[0]) + ", " : ""}${x[2] ? x[2] + ": " : ""}${x[3]} (${x[4] === null ? "chưa vào Excel" : x[4] ? "xong" : "chưa xong"})`).join("\n") : "Nhật ký dự án chưa có dòng nào trong Mây.") + (v.length ? `\nViệc đang mở (${v.length}):\n${ke(v)}` : "\nKhông có việc đang mở."), viec: v.slice(0, 8) };
+      }
+      if (lich || !(viec || giao || lam || truoc || tre || cho || chua)) return null;
+      if (giao && !nguoi.length) return null;
+      let ds = mo, ten = [];
+      if (nguoi.length) { const toiGiao = giao && /(?<![\p{L}])(?:tôi|anh|mình) giao/iu.test(cau) && !/giao (?:cho )?(?:tôi|mình)/iu.test(cau); ds = ds.filter((v) => nguoi.includes(giao && !toiGiao ? v.nguoi_giao : v.nguoi_lam) || (!giao && nguoi.includes(v.nguoi_giao))); ten.push(giao ? (toiGiao ? `anh giao ${nguoi.join(", ")}` : `${nguoi.join(", ")} giao`) : `liên quan ${nguoi.join(", ")}`); }
+      if (cho && !nguoi.length) { ds = ds.filter((v) => v.trang_thai === "cho_nguoi_khac"); ten.push("đang chờ người khác"); }
+      if (gd) { ds = ds.filter((v) => v.linh_vuc === "gia_dinh"); ten.push("gia đình"); } else if (ct) { ds = ds.filter((v) => ["cong_ty", "du_an"].includes(v.linh_vuc)); ten.push("công ty"); }
+      if (duAn.length) { ds = ds.filter((v) => this.thuocDuAn(duAn, v.du_an, v.tieu_de + " " + v.mo_ta)); ten.push("của dự án này"); }
+      if (tre) { ds = ds.filter((v) => v.qua_han); ten.push("quá hạn"); }
+      if (tuan || homNay || mai) { const b = tuan ? cuoi : homNay ? hn : ngayMai; ds = ds.filter((v) => v.han && (mai ? v.han.slice(0, 10) === b : v.han.slice(0, 10) <= b)); ten.push(tuan ? "có hạn trong tuần này hoặc đã quá hạn" : homNay ? "đến hạn hôm nay hoặc đã quá hạn" : "đến hạn ngày mai"); }
+      const con = duAn.length && (chua || viec) && !nguoi.length && !tre && !tuan && !homNay && !mai ? excel.filter((x) => !x[4] && this.thuocDuAn(duAn, x[1])) : [];
+      const them = con.length ? `\nNhật ký Excel còn ${con.length} dòng chưa xong, mới nhất:\n` + con.slice(0, 5).map((x) => `- ${x[0] ? nd(x[0]) + ", " : ""}${x[2]}: ${x[3]}`).join("\n") : "";
+      if (truoc) { ds = [...ds].sort((a, b) => b.qua_han - a.qua_han || ((a.han ?? "9") < (b.han ?? "9") ? -1 : 1)).slice(0, 5); return tra(ds.length ? `Anh nên làm trước ${ds.length} việc này, xếp theo hạn` : "Mây không thấy việc nào cần làm trước", ds); }
+      const moTa = ten.length ? " " + ten.join(", ") : " đang mở"; return tra(ds.length ? `Có ${ds.length} việc${moTa}` : `Không có việc đang mở nào${moTa === " đang mở" ? "" : moTa}`, ds, them);
+    }
+    // Câu hỏi nhắc tới một dự án thì chỉ đưa dữ liệu của dự án đó: AI trên máy tính nhỏ, thấy nhiều dự án một lúc là trả lời lẫn.
+    nguCanh(cau, excel, truoc = "") {
+      const nay = this.nay, n = iso(nay), nd = (x) => (x ? `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}${x.length > 10 ? " " + x.slice(11, 16) : ""}` : "");
+      let duAn = this.duAnTrong(cau, excel); if (!duAn.length && /^(?:còn|thế|vậy|rồi|ở đó|dự án (?:đó|này))(?![\p{L}])|(?:thì sao|dự án (?:đó|này))$/iu.test(cau.replace(/[?!. ]+$/u, ""))) duAn = this.duAnTrong(truoc, excel); // hỏi tiếp thì hiểu là dự án vừa hỏi
+      const tu = tuRieng(cau), rieng = duAn.length > 0, chuDA = new Set(duAn.flatMap(tuRieng)), tuKhac = tu.filter((x) => !chuDA.has(x)), nhac = (x) => this.thuocDuAn(duAn, "", x);
+      const diem = (chu, ds) => { const c = ` ${kd(chu)} `; return ds.filter((k) => c.includes(` ${k} `)).length; };
+      const chon = (ds, chu, so, moi = so) => { const x = ds.map((v, i) => [diem(chu(v), rieng ? tuKhac : tu), i, v]), k = x.filter((a) => a[0]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, so), da = new Set(k.map((a) => a[1])); return [...k, ...x.filter((a) => !da.has(a[1])).slice(0, Math.max(0, Math.min(moi, so - k.length)))].sort((a, b) => a[1] - b[1]).map((a) => a[2]); };
+      const muc = (ten, ds, f) => (ds.length ? `\n${ten}\n${ds.map((x) => "- " + f(x)).join("\n")}\n` : ""), g = (x) => nfc(String(x ?? "")).slice(0, 300), co = (t, x) => (x ? `, ${t} ${g(x)}` : "");
+      const v = this.viec(true), mo = v.filter((x) => !dong(x)), xong = new Map(this.s.lich_su.filter((l) => l.truong === "trang_thai" && l.moi === "hoan_thanh").map((l) => [l.nhiem_vu_id, l.luc]));
+      const het = v.filter((x) => x.trang_thai === "hoan_thanh").sort((a, b) => ((xong.get(b.id) ?? "") > (xong.get(a.id) ?? "") ? 1 : -1)), so = [...(this.s.so ?? [])].reverse(), gd = [...this.s.giao_dich].reverse(), thang = n.slice(0, 7);
+      const tien = (c, t) => String(gd.filter((x) => x.chieu === c && x.luc.startsWith(t) && ["da_xac_nhan", "da_phat_sinh"].includes(x.trang_thai)).reduce((a, x) => a + x.so_tien, 0)).replace(/\B(?=(\d{3})+$)/g, "."), T = nay.getMonth() ? `${nay.getFullYear()}-${String(nay.getMonth()).padStart(2, "0")}` : `${nay.getFullYear() - 1}-12`;
+      const TEN = { xong: "đã vào Excel", loi: "chưa ghi được vào Excel", rieng: "chỉ lưu trong Mây" }, hn = n.slice(0, 10), dem = (f) => mo.filter(f).length, homQua = cong(ngayCua(nay), -1), lui = iso(new Date(nay - 7 * 864e5)).slice(0, 10);
+      const hoiTien = /(?<![\p{L}])(?:(?:hết|tốn|mất) bao nhiêu|chi|thu|tiền|khoản|trả|đồng|triệu|lương|mua)(?![\p{L}])/iu.test(cau), theoDA = (ds, f, ...chu) => (rieng ? ds.filter((x) => this.thuocDuAn(duAn, f(x), chu.map((c) => x[c]).join(" "))) : ds);
+      const tenV = (x) => `${g(x.tieu_de)}: ${x.qua_han ? "đã quá hạn từ " + nd(x.han) : x.ten_trang_thai.toLowerCase() + (x.han ? ", hạn " + nd(x.han) : ", chưa có hạn")}${co("người giao", x.nguoi_giao === this.toi ? "là anh" : x.nguoi_giao)}${x.nguoi_lam && x.nguoi_lam !== this.toi ? co("đang chờ", x.nguoi_lam) : ""}${co("dự án", x.du_an)}, lĩnh vực ${x.ten_linh_vuc.toLowerCase()}${co("ghi chú", x.mo_ta)}`;
+      const phan = (k) => `BÂY GIỜ: ${["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"][nay.getDay()]} ${nd(n)}.\n` + (rieng ? "" : `\nTỔNG HỢP\nViệc đang mở: ${mo.length}. Quá hạn: ${dem((x) => x.qua_han)}. Hạn hôm nay: ${dem((x) => x.han?.slice(0, 10) === hn)}. Chờ người khác: ${dem((x) => x.trang_thai === "cho_nguoi_khac")}. Hoàn thành hôm nay: ${het.filter((x) => xong.get(x.id)?.slice(0, 10) === hn).length}.\nKết quả đã lưu hôm nay: ${so.filter((x) => x.luc.slice(0, 10) === hn).length}, hôm qua: ${so.filter((x) => x.luc.slice(0, 10) === homQua).length}, tất cả: ${so.length}.\n` +
+          (hoiTien ? `Tiền đã xác nhận: tháng này chi ${tien("chi", thang)} đồng, thu ${tien("thu", thang)} đồng; tháng trước chi ${tien("chi", T)} đồng, thu ${tien("thu", T)} đồng. Khoản chờ xác nhận: ${gd.filter((x) => x.trang_thai === "cho_xac_nhan").length}.\n` : "")) +
+        muc("NHẬT KÝ DỰ ÁN trong Excel, mới nhất trước", chon(theoDA(excel, (x) => x[1], 3), (x) => x.slice(1, 4).join(" "), k(rieng ? 16 : 25), rieng ? 10 : 8), (x) => `${nd(x[0]) || "không ghi ngày"}, ${g(x[1])}, ${g(x[2])}: ${g(x[3])} (${x[4] ? "xong" : "chưa xong"})`) +
+        muc("KẾT QUẢ ANH ĐÃ LƯU TRONG MÂY, mới nhất trước", chon(theoDA(so, (x) => x.du_an, "noi_dung"), (x) => [x.du_an, x.ten_muc, x.noi_dung].join(" "), k(25), 12), (x) => `lưu ngày ${nd(x.luc.slice(0, 16))}${co("dự án", x.du_an)}${co("hạng mục", x.ten_muc)}: ${g(x.noi_dung)} (${TEN[x.tt] ?? "đang chờ máy tính ghi vào Excel"})`) +
+        muc("VIỆC ĐANG MỞ", chon(theoDA(mo, (x) => x.du_an, "tieu_de", "mo_ta"), (x) => [x.tieu_de, x.nguoi_giao, x.nguoi_lam, x.du_an, x.mo_ta, x.ten_linh_vuc].join(" "), k(60)), tenV) +
+        muc("VIỆC ĐÃ XONG", chon(theoDA(het, (x) => x.du_an, "tieu_de"), (x) => [x.tieu_de, x.du_an, x.nguoi_giao].join(" "), k(15), 8), (x) => `${g(x.tieu_de)}: xong ngày ${nd(xong.get(x.id)?.slice(0, 10))}${co("dự án", x.du_an)}`) +
+        muc("LỊCH", chon(rieng ? this.s.su_kien.filter((x) => nhac(x.tieu_de)) : this.s.su_kien.filter((x) => x.bat_dau.slice(0, 10) >= lui).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1)), (x) => x.tieu_de, k(30)), (x) => `${nd(x.bat_dau)}: ${g(x.tieu_de)}`) +
+        (hoiTien && !rieng ? muc("THU CHI, mới nhất trước", chon(gd, (x) => x.noi_dung, k(30)), (x) => `${nd(x.luc.slice(0, 10))}, ${x.chieu} ${String(x.so_tien).replace(/\B(?=(\d{3})+$)/g, ".")} đồng: ${g(x.noi_dung)} (${{ du_kien: "dự kiến", cho_xac_nhan: "chờ xác nhận" }[x.trang_thai] ?? "đã xác nhận"})`) : "") +
+        muc("GHI NHỚ CỦA ANH", chon(rieng ? this.s.ghi_nho.filter((x) => nhac(x.chu)).reverse() : [...this.s.ghi_nho].reverse(), (x) => x.chu, k(20), 10), (x) => `${g(x.chu)} (ghi ngày ${nd(x.luc.slice(0, 10))})`);
+      let kq; for (const tl of [1, 0.6, 0.35, 0.2]) { kq = phan((x) => Math.max(5, Math.round(x * tl))); if (kq.length <= 9000) break; } // vừa bộ nhớ của AI trên máy tính
+      return kq.slice(0, 12000);
+    }
+    // Đọc câu trả lời của AI: chỉ lấy chữ và mã việc có thật, AI không sửa được dữ liệu.
+    docAI({ chu, cut, cau }) {
+      let s = String(chu ?? "").trim(); if (/^\[GHI\]/i.test(s)) return /^(?:xóa|xoá|hủy|huỷ|bỏ|đổi|sửa|dời|đánh dấu)(?![\p{L}])/iu.test(nfc(cau ?? "")) ? { tra_loi: "Mây chưa tự xóa hay sửa được. Anh mở việc hoặc lịch đó để sửa, hoặc bấm Lưu thành việc nếu cần ghi lại.", viec: [] } : { ghi: true };
+      s = s.replace(/\s*\[VI[EỆ]C\][\d, .]*/gu, "").replace(/ ?\((mã \d+), ?/gu, " (").replace(/ ?\(mã \d+\)| ?\[\d+\]/gu, "").replace(/\*\*|__|^#+\s*/gm, "").replace(/^\s*[*•-]\s+/gm, "- ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 4000);
+      if (!/\p{L}{2,}\s+\p{L}{2,}/u.test(s)) throw new LoiNhap("AI chưa trả lời được"); // "[L1]", dấu chấm... không phải câu trả lời
+      // Thẻ việc lấy theo tên việc có trong câu trả lời, không tin mã AI đưa vì AI hay ghép nhầm mã.
+      const c = ` ${kd(s)} `; return { tra_loi: s + (cut ? "…" : ""), viec: this.viec().filter((v) => kd(v.tieu_de).length > 5 && c.includes(` ${kd(v.tieu_de)} `)).slice(0, 10) };
     }
     tim(tu) {
       const x = nfc(tu).toLowerCase(), co = (...a) => a.join(" ").toLowerCase().includes(x);
@@ -216,7 +314,10 @@
         case "viec": { const x = new Map(); for (const l of s.lich_su) if (l.truong === "trang_thai" && l.moi === "hoan_thanh") x.set(l.nhiem_vu_id, l.luc); return this.viec(true).map((v) => ({ ...v, xong_luc: x.get(v.id) || "" })); }
         case "lich": return { su_kien: s.su_kien.filter((x) => x.bat_dau >= iso(this.nay).slice(0, 10)).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1)), viec: this.viec().filter((v) => v.han && v.trang_thai !== "cho_xac_nhan") };
         case "ca-nhan": return { giao_dich: s.giao_dich.slice(-100).reverse(), ghi_nho: s.ghi_nho.slice(-200).reverse(), danh_ba: [...s.danh_ba].sort((a, b) => !!a.vai_tro - !!b.vai_tro || a.ten.localeCompare(b.ten, "vi")), he_thong: this.heThong() };
-        case "noi": return this.noi(o.chu, !!o.la_viec);
+        case "noi": return this.noi(o.chu, !!o.la_viec, !!o.la_hoi);
+        case "xet": return this.xet(nfc(o.chu), Array.isArray(o.dong) ? o.dong : []);
+        case "ngu-canh": return { chu: this.nguCanh(nfc(o.cau), Array.isArray(o.dong) ? o.dong : [], nfc(o.truoc ?? "")) };
+        case "doc-ai": return this.docAI(o);
         case "viec/sua": { const { id, ...r } = o; return this.suaViec(id, r); }
         case "nhan-hop": {
           // Từ 0.7.1 mọi việc vào thẳng danh sách, không phân biệt ai giao. Việc nhận từ bản trước được chỉnh theo một lần.
