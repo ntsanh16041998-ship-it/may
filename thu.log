@@ -1,0 +1,10 @@
+Test Case '-[MayUITests.MayUITests testBanPhim]' started.
+Test Case '-[MayUITests.MayUITests testBanPhim]' passed (97.152 seconds).
+Test Suite 'MayUITests' passed at 2026-12-23 06:29:23.726.
+Test Suite 'MayUITests.xctest' passed at 2026-12-23 06:29:23.727.
+Test Suite 'Selected tests' passed at 2026-12-23 06:29:23.727.
+Test Case '-[MayUITests.MayUITests testDungNhuThat]' started.
+Test Case '-[MayUITests.MayUITests testDungNhuThat]' passed (255.725 seconds).
+Test Suite 'MayUITests' passed at 2026-12-23 06:34:03.211.
+Test Suite 'MayUITests.xctest' passed at 2026-12-23 06:34:03.212.
+Test Suite 'Selected tests' passed at 2026-12-23 06:34:03.216.
