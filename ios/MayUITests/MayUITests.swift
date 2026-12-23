@@ -12,6 +12,11 @@ final class MayUITests: XCTestCase {
         let q = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", chu, chu)).firstMatch
         if !q.waitForExistence(timeout: cho) { anh("loi_\(dong)"); XCTFail("Không thấy: \(chu)", line: dong) }
     }
+    func moMuc(_ ten: String, _ dong: UInt = #line) {
+        let b = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ten)).firstMatch
+        if !b.waitForExistence(timeout: 15) { anh("loi_\(dong)"); XCTFail("Không có mục: \(ten)", line: dong) }
+        b.tap()
+    }
     func bam(_ ten: String, _ dong: UInt = #line) {
         let b = app.webViews.buttons.matching(NSPredicate(format: "label == %@", ten)).firstMatch
         if !b.waitForExistence(timeout: 15) { anh("loi_\(dong)"); XCTFail("Không có nút: \(ten)", line: dong) }
@@ -66,7 +71,8 @@ final class MayUITests: XCTestCase {
         co("bản vẽ khối A"); sleep(1); anh("07_dan_tin"); bam("Đóng"); co("Đóng lần nữa để bỏ"); bam("Đóng")
 
         // Nhắc giờ và sao lưu
-        bam("Cá nhân"); co("Đang hẹn 3 lần nhắc"); anh("08_ca_nhan")
+        bam("Cá nhân"); anh("08_ca_nhan"); moMuc("Nhắc việc"); co("Đang hẹn 3 lần nhắc"); anh("08_nhac_viec")
+        bam("Cá nhân"); moMuc("Sao lưu và khôi phục")
         bam("Sao lưu")
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 20) || app.navigationBars["UIActivityContentView"].waitForExistence(timeout: 5), "Không mở bảng chia sẻ")
         sleep(1); anh("09_sao_luu")

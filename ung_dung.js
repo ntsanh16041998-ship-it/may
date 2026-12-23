@@ -21,7 +21,7 @@ const TRUONG = { tao: "Tạo việc", cam_ket: "Anh đã hẹn làm", nhac_lai: 
 const RIENG = !!window.May; // true khi chạy độc lập trên điện thoại
 const APP = window.MayApp; // chỉ có trong app iPhone đóng gói
 const NHAC = APP || window.MayNhac; // cách nhắc khi Mây đang đóng, nếu máy hỗ trợ
-let TOI = "", tab = "hom", loc = "mo", thoai = [], matMang = false, chao = false, ban = false;
+let TOI = "", tab = "hom", loc = "mo", muc = "", tim = "", tuan = 0, chonNgay = "", thoai = [], matMang = false, chao = false, ban = false;
 const moRong = new Set();
 
 async function api(duong, gui) {
@@ -62,7 +62,7 @@ function dongViec(v) {
   const x = daDong(v);
   return h("div", { className: "dong viec" + (x ? " xong" : "") }, h("button", { className: "tich" + (x ? " xong" : ""), type: "button", "aria-label": (x ? "Mở lại: " : "Đánh dấu xong: ") + v.tieu_de, onclick: lam(() => suaViec(v, x ? { trang_thai: "moi" } : { trang_thai: "hoan_thanh", bang_chung: "Anh xác nhận" })) }, h("i", {}, x && hinh(v.trang_thai === "da_huy" ? "M6 6l12 12M18 6L6 18" : "M5 12.5l4.5 4.5L19 7.5"))),
     h("button", { className: "mo", type: "button", onclick: lam(() => moViec(v)) }, h("span", { className: "ten" }, v.tieu_de), h("br"),
-    v.qua_han && h("span", { className: "nhan do" }, "Quá hạn"), h("span", { className: "phu" }, [ngay(v.han), ai, v.ten_linh_vuc].filter(Boolean).join(" · "))));
+    v.qua_han && h("span", { className: "nhan do" }, "Quá hạn"), v.quan_trong === 3 && !x && h("span", { className: "nhan vang" }, "Ưu tiên"), h("span", { className: "phu" }, [ngay(v.han), ai, v.ten_linh_vuc, nguonNgoai(v)].filter(Boolean).join(" · "))));
 }
 const daDong = (v) => ["hoan_thanh", "da_huy"].includes(v.trang_thai);
 const hoanTac = (v) => ["Hoàn tác", async () => { await api("viec/sua", { id: v.id, trang_thai: v.trang_thai, bang_chung: v.bang_chung || "" }); await ve(); }];
@@ -75,7 +75,7 @@ const rutGon = (ma, ds, n = 5) => moRong.has(ma) || ds.length <= n + 1 ? ds : [.
 
 function dongXacNhan(v) {
   return h("div", { className: "dong" }, h("div", { className: "than" }, h("p", { className: "ten" }, v.tieu_de),
-    h("p", { className: "phu" }, [v.nguoi_giao !== TOI ? v.nguoi_giao + " giao" : v.nguoi_lam !== TOI ? "Anh giao " + v.nguoi_lam : "Anh hẹn làm", ngay(v.han)].join(" · ")), h("p", { className: "phu" }, "Vì sao hỏi: " + (v.ly_do || "chưa đủ rõ")),
+    h("p", { className: "phu" }, [v.nguoi_giao !== TOI ? v.nguoi_giao + " giao" : v.nguoi_lam !== TOI ? "Anh giao " + v.nguoi_lam : "Anh hẹn làm", ngay(v.han), nguonNgoai(v)].filter(Boolean).join(" · ")), h("p", { className: "phu" }, "Vì sao hỏi: " + (v.ly_do || "chưa đủ rõ")),
     h("div", { className: "hang" }, nut(v.nguoi_lam === TOI ? "Là việc của tôi" : "Đúng, theo dõi giúp", () => suaViec(v, { trang_thai: v.nguoi_lam === TOI ? "moi" : "cho_nguoi_khac" }), "chinh"),
       nut("Sửa", () => moViec(v)), nut("Bỏ qua", async () => { await api("viec/bo-qua", { id: v.id }); await ve(); noi("Đã bỏ qua đề xuất", hoanTac(v)); }))));
 }
@@ -85,36 +85,75 @@ function trangThaiNguon(s) {
   return c.trang_thai === "tot" ? (c.canh_bao ? `Mây Connector: có thể sót tin ở ${c.canh_bao} chỗ` : `Mây Connector: đồng bộ lúc ${c.luc.slice(11, 16)}`) : c.trang_thai === "loi" ? "Mây Connector: đang lỗi, chưa đọc được" : "Mây Connector: chưa nối";
 }
 
+const HINH = { tien: "M4 7h16v11H4zM4 10.5h16M8 15h3", nguoi: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 6.5M17.5 14.5A6 6 0 0 1 21 20", nho: "M7 4h10v16l-5-3.5L7 20z", nhac: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4", may: "M4 5h16v11H4zM9 20h6M12 16v4", luu: "M12 4v10M8 10.5l4 4 4-4M5 19.5h14", he: "M12 8.5v0M12 11.5v5M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z" };
+const ngaySo = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv"); };
+const boDau = (x) => String(x ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
+const nguonNgoai = (v) => /^(Zalo|Outlook|Teams)/.exec(v.nguon || "")?.[1];
+const ngayXong = (v) => (v.trang_thai === "hoan_thanh" ? (v.xong_luc || v.cap_nhat || "").slice(0, 10) : "");
+// Gom việc theo hạn, giữ thứ tự ưu tiên trong từng nhóm.
+function theoHan(ds) {
+  const n = ngaySo(0), mai = ngaySo(1), cuoi = ngaySo(7 - (new Date().getDay() || 7)), T = ["Quá hạn", "Hôm nay", "Ngày mai", "Tuần này", "Sau tuần này", "Chưa có hạn"], g = new Map(T.map((x) => [x, []]));
+  for (const v of ds) { const k = (v.han || "").slice(0, 10); g.get(v.qua_han ? T[0] : !k ? T[5] : k <= n ? T[1] : k === mai ? T[2] : k <= cuoi ? T[3] : T[4]).push(v); }
+  return [...g].filter(([, x]) => x.length);
+}
+function tienDo(ds) {
+  const n = ngaySo(0), xong = ds.filter((v) => ngayXong(v) === n).length, con = ds.filter((v) => !daDong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai) && v.han && v.han.slice(0, 10) <= n).length, tong = xong + con;
+  return h("div", { className: "tien-do" }, h("p", {}, !tong ? "Hôm nay chưa có việc nào đến hạn" : con ? `Hôm nay xong ${xong} trên ${tong} việc` : `Đã xong cả ${tong} việc của hôm nay`), h("div", { className: "vach", "aria-hidden": "true" }, h("i", { style: `width:${tong ? Math.round((xong / tong) * 100) : 0}%` })));
+}
+
+// Báo cáo công việc để chép hoặc gửi đi. Mặc định bỏ việc cá nhân, gia đình.
+function chuBaoCao(ds, kieu, caNhan) {
+  const n = ngaySo(0), thu = (new Date().getDay() + 6) % 7, tu = kieu === "tuan" ? ngaySo(-thu) : n, den = kieu === "tuan" ? ngaySo(6 - thu) : n, tiep = kieu === "tuan" ? ngaySo(13 - thu) : ngaySo(1), d = (x) => `${x.slice(8, 10)}/${x.slice(5, 7)}`;
+  const cv = ds.filter((v) => caNhan || ["cong_ty", "du_an"].includes(v.linh_vuc)), mo = cv.filter((v) => !daDong(v) && !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai)), lam = mo.filter((v) => v.trang_thai !== "cho_nguoi_khac");
+  const han = (v) => (v.han ? `hạn ${d(v.han)}${v.han.length > 10 ? " lúc " + v.han.slice(11, 16) : ""}` : ""), dong = (v, ...x) => { const c = x.filter(Boolean).join(", "); return `- ${v.tieu_de}${c ? ` (${c})` : ""}`; }, giao = (v) => v.nguoi_giao && v.nguoi_giao !== TOI && `${v.nguoi_giao} giao`;
+  const P = [["Đã hoàn thành", cv.filter((v) => { const x = ngayXong(v); return x && x >= tu && x <= den; }).map((v) => dong(v, giao(v)))], ["Đang thực hiện", lam.filter((v) => !v.qua_han && (v.trang_thai === "dang_lam" || !v.han || v.han.slice(0, 10) <= den)).map((v) => dong(v, han(v), giao(v)))], ["Quá hạn", lam.filter((v) => v.qua_han).map((v) => dong(v, han(v), giao(v), v.ly_do_ton))],
+    ["Chờ phản hồi", mo.filter((v) => v.trang_thai === "cho_nguoi_khac").map((v) => dong(v, "chờ " + v.nguoi_lam, han(v)))], [kieu === "tuan" ? "Kế hoạch tuần sau" : "Kế hoạch ngày mai", lam.filter((v) => v.trang_thai !== "dang_lam" && v.han && v.han.slice(0, 10) > den && v.han.slice(0, 10) <= tiep).map((v) => dong(v, han(v), giao(v)))]];
+  return { chu: [kieu === "tuan" ? `BÁO CÁO CÔNG VIỆC TUẦN ${d(tu)} - ${d(den)}/${den.slice(0, 4)}` : `BÁO CÁO CÔNG VIỆC NGÀY ${d(n)}/${n.slice(0, 4)}`, `Người báo cáo: ${TOI}`, ...P.map(([t, x], i) => `\n${i + 1}. ${t}${x.length ? ` (${x.length})` : ""}\n${x.join("\n") || "- Không có"}`)].join("\n"), sau: lam.filter((v) => v.trang_thai !== "dang_lam" && v.han && v.han.slice(0, 10) > tiep).length, bo: ds.filter((v) => !cv.includes(v) && (!daDong(v) || (ngayXong(v) >= tu && ngayXong(v) <= den)) && v.trang_thai !== "cho_xac_nhan").length };
+}
+async function moBaoCao(kieu, caNhan = false) {
+  const ds = await lay("viec"), r = chuBaoCao(ds, kieu, caNhan), o = h("textarea", { className: "tu bao-cao", value: r.chu, "aria-label": "Nội dung báo cáo", oninput: (e) => gian(e.target) });
+  mo("Báo cáo công việc", h("div", { className: "chon" }, [["ngay", "Hôm nay"], ["tuan", "Tuần này"]].map(([k, t]) => h("button", { type: "button", "aria-pressed": String(k === kieu), onclick: lam(() => moBaoCao(k, caNhan)) }, t)), h("button", { type: "button", "aria-pressed": String(caNhan), onclick: lam(() => moBaoCao(kieu, !caNhan)) }, "Tính cả việc cá nhân")),
+    (!caNhan && r.bo) || r.sau ? h("p", { className: "phu", style: "margin-top:10px" }, [!caNhan && r.bo && `Chưa tính ${r.bo} việc thuộc lĩnh vực khác Công ty và Dự án.`, r.sau && `Chưa ghi ${r.sau} việc có hạn xa hơn.`].filter(Boolean).join(" ")) : null, h("label", {}, "Anh sửa được trước khi gửi", o),
+    h("div", { className: "chan" }, nut("Chép báo cáo", async () => { try { await navigator.clipboard.writeText(o.value); } catch { o.select(); throw new Error("Chưa chép được. Anh chạm giữ vào nội dung rồi chọn Sao chép."); } ban = false; dongHop(); noi("Đã chép báo cáo"); }, "chinh"),
+      !APP && navigator.share && nut("Chia sẻ", async () => { try { await navigator.share({ text: o.value }); ban = false; } catch (e) { if (e.name !== "AbortError") throw new Error("Chưa chia sẻ được. Anh dùng Chép báo cáo."); } })));
+}
+
 const MAN = {
   async hom() {
-    const d = await lay("hom-nay"), g = new Date().getHours(), s = d.he_thong;
+    const [d, tatCa] = await Promise.all([lay("hom-nay"), lay("viec")]), g = new Date().getHours(), s = d.he_thong;
     TOI = s.ten_toi; chao = !!s.rieng && !TOI;
     if (chao) return manChao();
     const da = new Set(d.ba_viec.map((v) => v.id)), con = (ds) => ds.filter((v) => !da.has(v.id) && da.add(v.id)), sep = con(d.sep_giao), nha = con(d.gia_dinh);
     return [
       s.mau && h("p", { className: "bao" }, "DỮ LIỆU GIẢ để xem thử, không phải việc thật"),
       s.tam_dung && h("p", { className: "bao do" }, "Mây đang tạm dừng mọi việc tự động"),
+      h("p", { className: "ngay-lon" }, new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })),
       h("h1", {}, `Chào buổi ${g < 11 ? "sáng" : g < 13 ? "trưa" : g < 18 ? "chiều" : "tối"}, anh ${TOI}`),
-      h("p", { className: "phu" }, new Date().toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long" })),
+      tienDo(tatCa),
       h("div", { className: "nhom so" }, [[d.so_mo, "đang mở", "mo"], [d.qua_han.length, "quá hạn", "qua"], [d.cho_nguoi_khac.length, "chờ người khác", "cho"]].map(([n, t, l]) => h("button", { type: "button", className: l === "qua" && n ? "do" : "", onclick: lam(() => { loc = l; return doi("viec"); }) }, h("b", {}, String(n)), h("span", { className: "phu" }, t)))),
-      (d.tong_ket || RIENG) && h("div", { className: "hang" }, d.tong_ket && nut(`Tổng kết ngày ${d.tong_ket.ngay.slice(8)}/${d.tong_ket.ngay.slice(5, 7)}`, () => moTongKet(d.tong_ket), "chinh"), RIENG && nut("Dán tin nhắn", moDanTin)),
+      h("div", { className: "hang" }, d.tong_ket && nut(`Tổng kết ngày ${d.tong_ket.ngay.slice(8)}/${d.tong_ket.ngay.slice(5, 7)}`, () => moTongKet(d.tong_ket), "chinh"), nut("Báo cáo công việc", () => moBaoCao("ngay")), RIENG && nut("Dán tin nhắn", moDanTin)),
       RIENG && !APP && CAI && NHAC && !localStorage.getItem("nhac:de_sau") && (await NHAC.trangThaiNhac()).quyen === "chua_hoi" && h("div", { className: "bao", style: "margin-top:14px" }, h("p", {}, "Mây nhắc được anh cả khi đang đóng."), h("div", { className: "hang" }, nut("Bật nhắc", batNhac), nut("Để sau", async () => { localStorage.setItem("nhac:de_sau", "1"); await ve(); }))),
       s.nhac_sao_luu && h("div", { className: "bao", style: "margin-top:14px" }, h("p", {}, s.sao_luu ? "Đã hơn 7 ngày chưa sao lưu." : "Anh chưa có bản sao lưu nào."), h("div", { className: "hang" }, nut("Sao lưu ngay", saoLuu))),
       khoi("Ba việc quan trọng nhất", d.ba_viec.map(dongViec), "Chưa có việc nào. Anh nhập việc ở ô bên dưới."), khoi("Lịch hôm nay", d.lich.map(dongLich)),
-      khoi("Mây cần anh xác nhận", d.can_xac_nhan.map(dongXacNhan)),
+      khoi("Mây cần anh xác nhận", rutGon("hom_xn", d.can_xac_nhan.map(dongXacNhan), 3)),
       khoi("Có vẻ đã xong", d.goi_y_xong.map((v) => h("div", { className: "dong" }, h("div", { className: "than" }, h("p", { className: "ten" }, v.tieu_de), h("p", { className: "phu" }, "Căn cứ: " + v.goi_y_xong),
         h("div", { className: "hang" }, nut("Đã xong", () => suaViec(v, { trang_thai: "hoan_thanh", bang_chung: v.goi_y_xong }), "chinh"), nut("Xem", () => moViec(v))))))),
       khoi("Cần anh trả lời", d.can_phan_hoi.map((t) => h("div", { className: "dong" }, h("div", { className: "than" }, h("p", { className: "ten" }, t.nguoi_gui), h("p", {}, t.chu), h("div", { className: "hang" }, nut("Đã trả lời", async () => { await api("da-tra-loi", { id: t.id }); await ve(); })))))),
       khoi(sep.length < d.sep_giao.length ? "Việc sếp giao khác" : "Sếp giao", sep.map(dongViec)), khoi("Đang chờ người khác", d.cho_nguoi_khac.map(dongViec)), khoi(nha.length < d.gia_dinh.length ? "Việc gia đình khác" : "Gia đình", nha.map(dongViec)),
-      h("p", { className: "phu", style: "margin-top:22px" }, trangThaiNguon(s)),
+      h("p", { className: "phu chan-trang" }, trangThaiNguon(s)),
     ];
   },
   async viec() {
-    const ds = await lay("viec"), dong = daDong, mo = (v) => !dong(v) && v.trang_thai !== "cho_xac_nhan";
-    const L = { mo: ["Đang mở", mo], qua: ["Quá hạn", (v) => mo(v) && v.qua_han], sep: ["Sếp giao", (v) => mo(v) && v.loai === "sep_giao"], cho: ["Chờ người khác", (v) => v.trang_thai === "cho_nguoi_khac"], mua: ["Cần mua", (v) => mo(v) && v.loai === "mua_sam"], xn: ["Chờ xác nhận", (v) => v.trang_thai === "cho_xac_nhan"], xong: ["Đã đóng", dong] };
-    const hien = ds.filter(L[loc][1]);
-    return [h("h1", {}, "Công việc"), h("div", { className: "chon", role: "group", "aria-label": "Lọc việc" }, Object.entries(L).map(([k, [t, f]]) => [k, t, ds.filter(f).length]).filter(([k, , n]) => n || k === "mo" || k === loc).map(([k, t, n]) => h("button", { type: "button", "aria-pressed": String(k === loc), onclick: lam(() => { loc = k; return ve(); }) }, `${t} ${n}`))),
-      h("div", { className: "nhom", style: "margin-top:14px" }, hien.length ? rutGon("viec_" + loc, hien.map(loc === "xn" ? dongXacNhan : dongViec), 40) : h("p", { className: "trong" }, loc === "mo" ? "Chưa có việc nào. Anh nhập việc ở ô bên dưới." : "Không có việc nào ở mục này."))];
+    const ds = await lay("viec"), mo = (v) => !daDong(v) && v.trang_thai !== "cho_xac_nhan";
+    const L = { mo: ["Đang mở", mo], xn: ["Chờ xác nhận", (v) => v.trang_thai === "cho_xac_nhan"], qua: ["Quá hạn", (v) => mo(v) && v.qua_han], sep: ["Sếp giao", (v) => mo(v) && v.loai === "sep_giao"], cho: ["Chờ người khác", (v) => v.trang_thai === "cho_nguoi_khac"], mua: ["Cần mua", (v) => mo(v) && v.loai === "mua_sam"], xong: ["Đã đóng", daDong] };
+    const khung = h("div", {}), veDs = () => {
+      const tu = boDau(tim).split(" ").filter(Boolean), hien = ds.filter((v) => L[loc][1](v) && tu.every((x) => boDau([v.tieu_de, v.nguoi_giao, v.nguoi_lam, v.du_an, v.ten_linh_vuc, v.nguon, v.mo_ta].join(" ")).includes(x)));
+      khung.replaceChildren(...[!hien.length ? h("div", { className: "nhom", style: "margin-top:14px" }, h("p", { className: "trong" }, tim ? `Không thấy việc nào có “${tim}” trong mục ${L[loc][0]}.` : loc === "mo" ? "Chưa có việc nào. Anh nhập việc ở ô bên dưới." : "Không có việc nào ở mục này."))
+        : loc === "xn" || loc === "xong" ? h("div", { className: "nhom", style: "margin-top:14px" }, rutGon("viec_" + loc, hien.map(loc === "xn" ? dongXacNhan : dongViec), 40)) : theoHan(hien).map(([ten, x]) => [h("h2", { className: ten === "Quá hạn" ? "do" : "" }, ten, h("span", { className: "dem" }, String(x.length))), h("div", { className: "nhom" }, rutGon("viec_" + loc + ten, x.map(dongViec), 40))])].flat(9));
+    };
+    veDs();
+    return [h("h1", {}, "Công việc"), ds.length > 0 && h("input", { type: "search", className: "tim", value: tim, placeholder: "Tìm việc, người, dự án", "aria-label": "Tìm trong công việc", enterKeyHint: "search", oninput: (e) => { tim = e.target.value.trim(); veDs(); }, onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } }),
+      h("div", { className: "chon cuon", role: "group", "aria-label": "Lọc việc" }, Object.entries(L).map(([k, [t, f]]) => [k, t, ds.filter(f).length]).filter(([k, , n]) => n || k === "mo" || k === loc).map(([k, t, n]) => h("button", { type: "button", "aria-pressed": String(k === loc), onclick: lam(() => { loc = k; return ve(); }) }, `${t} ${n}`))), khung];
   },
   async may() {
     const moi = new Map(thoai.some((t) => t.viec?.length) ? (await lay("viec")).map((v) => [v.id, v]) : []); // lấy lại trạng thái mới nhất của việc trong hội thoại
@@ -124,27 +163,43 @@ const MAN = {
       h("div", { role: "log", "aria-live": "polite", style: "margin-top:12px" }, thoai.map((t) => h("div", {}, h("p", { className: "loi-noi" + (t.toi ? " toi" : "") }, t.chu), t.viec?.length ? h("div", { className: "nhom" }, t.viec.map((v) => dongViec(moi.get(v.id) || v))) : null, t.ghi_nho?.map((g) => h("p", { className: "loi-noi" }, g.chu)), t.goc && h("div", { className: "hang" }, nut("Lưu thành việc", async () => { const r = await api("noi", { chu: t.goc, la_viec: true }); delete t.goc; thoai.push({ chu: r.tra_loi, viec: r.viec }); await ve(); scrollTo(0, document.body.scrollHeight); })))))];
   },
   async lich() {
-    const d = await lay("lich"), m = new Map();
-    for (const s of d.su_kien) { const k = s.bat_dau.slice(0, 10); m.set(k, [...(m.get(k) || []), dongLich(s)]); }
-    for (const v of d.viec) { const k = v.han.slice(0, 10); m.set(k, [...(m.get(k) || []), dongViec(v)]); }
-    return [h("h1", {}, "Lịch"), h("p", { className: "phu" }, "Thêm lịch bằng ô bên dưới, ví dụ: “họp thẩm định 9h ngày mai”."), [...m].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, c]) => khoi(ngay(k), c)), !m.size && h("p", { className: "trong" }, "Chưa có lịch hay việc có hạn.")];
+    const d = await lay("lich"), hom = ngaySo(0), m = new Map(), them = (k, x, v) => { const c = m.get(k) || []; c.push([v, x]); m.set(k, c); };
+    for (const x of d.su_kien) them(x.bat_dau.slice(0, 10), dongLich(x), x.bat_dau.slice(11, 16));
+    for (const v of d.viec) them(v.han.slice(0, 10) < hom ? "tre" : v.han.slice(0, 10), dongViec(v), v.han.slice(11, 16) || "99");
+    const thu = (new Date().getDay() + 6) % 7, dau = tuan * 7 - thu, ngays = [...Array(7)].map((_, i) => ngaySo(dau + i)), xep = (k) => m.get(k).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, x]) => x);
+    const khoa = chonNgay ? [chonNgay] : [...m.keys()].filter((k) => k !== "tre" && (!tuan || (k >= ngays[0] && k <= ngays[6]))).sort(), sang = (n) => lam(() => { tuan = Math.max(0, tuan + n); chonNgay = ""; return ve(); });
+    return [h("div", { className: "dau-trang" }, h("h1", {}, "Lịch"), RIENG && nut("Thêm lịch", () => moLich({ id: 0, tieu_de: "", bat_dau: `${chonNgay || hom}T09:00` }))),
+      h("div", { className: "nhom tuan" }, h("div", { className: "tuan-dau" }, h("button", { type: "button", "aria-label": "Tuần trước", disabled: !tuan, onclick: sang(-1) }, hinh("M15 5l-7 7 7 7")), h("span", {}, tuan === 0 ? "Tuần này" : tuan === 1 ? "Tuần sau" : `${ngays[0].slice(8)}/${ngays[0].slice(5, 7)} đến ${ngays[6].slice(8)}/${ngays[6].slice(5, 7)}`), h("button", { type: "button", "aria-label": "Tuần tiếp theo", onclick: sang(1) }, hinh("M9 5l7 7-7 7"))),
+        h("div", { className: "bay" }, ngays.map((k, i) => h("button", { type: "button", className: k === hom ? "nay" : "", "aria-pressed": String(k === chonNgay), "aria-label": `${ngay(k)}, ${m.get(k)?.length || 0} mục`, onclick: lam(() => { chonNgay = chonNgay === k ? "" : k; return ve(); }) }, h("small", {}, ["T2", "T3", "T4", "T5", "T6", "T7", "CN"][i]), h("b", {}, String(+k.slice(8))), h("i", { className: m.has(k) ? "co" : "" }))))),
+      !chonNgay && !tuan && m.has("tre") && khoi("Quá hạn", rutGon("lich_tre", xep("tre"), 3)),
+      khoa.map((k) => khoi(ngay(k), m.has(k) ? xep(k) : [], "Ngày này chưa có lịch hay việc đến hạn.")),
+      !khoa.length && !(m.has("tre") && !tuan) && h("p", { className: "trong" }, tuan ? "Tuần này chưa có lịch hay việc đến hạn." : "Chưa có lịch hay việc có hạn. Anh nhập “họp thẩm định 9h ngày mai” ở ô bên dưới.")];
   },
   async ca() {
     const d = await lay("ca-nhan"), s = d.he_thong; TOI = s.ten_toi; const tien = (n) => n.toLocaleString("vi-VN") + " đ";
     const thang = new Date().toLocaleDateString("sv").slice(0, 7), cong = (c) => d.giao_dich.filter((g) => g.chieu === c && ["da_xac_nhan", "da_phat_sinh"].includes(g.trang_thai) && g.luc.startsWith(thang)).reduce((a, g) => a + g.so_tien, 0), cho = d.giao_dich.filter((g) => g.trang_thai === "cho_xac_nhan").length;
-    return [h("h1", {}, "Cá nhân"),
-      h("h2", {}, "Thu chi tháng này"), h("p", {}, `Chi ${tien(cong("chi"))}, thu ${tien(cong("thu"))}`), h("p", { className: "phu" }, cho ? `Chưa cộng ${cho} khoản chờ anh xác nhận.` : "Chỉ tính khoản đã phát sinh hoặc đã xác nhận."),
+    const n = new Date(), hom = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+    const nhac = RIENG && NHAC && (APP || CAI) ? await NHAC.trangThaiNhac() : null, hop = RIENG && May.hop ? await May.hop() : null;
+    // Mỗi mục là [tên, tóm tắt hiện ở trang chính, nội dung khi mở].
+    const M = {
+      tien: ["Thu chi", cho ? `${cho} khoản chờ xác nhận` : `Tháng này chi ${tien(cong("chi"))}`, () => [h("h2", {}, "Thu chi tháng này"), h("p", {}, `Chi ${tien(cong("chi"))}, thu ${tien(cong("thu"))}`), h("p", { className: "phu" }, cho ? `Chưa cộng ${cho} khoản chờ anh xác nhận.` : "Chỉ tính khoản đã phát sinh hoặc đã xác nhận."),
       h("div", { className: "nhom", style: "margin-top:8px" }, d.giao_dich.length ? rutGon("tien", d.giao_dich.map((g) => h("div", { className: "dong" }, h("div", { className: "than" }, h("p", { className: "ten" }, (g.chieu === "thu" ? "Thu " : "Chi ") + tien(g.so_tien)), h("p", { className: "phu" }, g.noi_dung),
         h("div", { className: "hang" }, g.trang_thai === "cho_xac_nhan" ? nut("Xác nhận", async () => { await api("giao-dich", { id: g.id, trang_thai: "da_xac_nhan" }); await ve(); }, "chinh") : h("select", { "aria-label": "Trạng thái khoản tiền", style: "width:auto", onchange: lam(async (e) => { await api("giao-dich", { id: g.id, trang_thai: e.target.value }); await ve(); }) }, Object.entries(TIEN).map(([k, t]) => h("option", { value: k, selected: k === g.trang_thai }, t))),
-          nut("Xóa", () => hoiXoa("khoản này", "giao-dich/xoa", g.id), "do")))))) : h("p", { className: "trong" }, "Nhập “chi 45k cà phê” để ghi khoản đầu tiên.")),
-      khoi("Người liên hệ", rutGon("danh_ba", d.danh_ba.map((n) => h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than ten" }, n.ten), h("select", { "aria-label": "Vai trò của " + n.ten, style: "width:auto", onchange: lam(async (e) => { await api("danh-ba", { ten: n.ten, vai_tro: e.target.value }); await ve(); }) }, Object.entries(VT).map(([k, t]) => h("option", { value: k, selected: k === n.vai_tro }, t))))))),
-      khoi("Bộ nhớ của Mây", rutGon("ghi_nho", d.ghi_nho.map((g) => h("div", { className: "dong", style: "align-items:center" }, h("div", { className: "than" }, h("p", {}, g.chu), h("p", { className: "phu" }, `${g.nguon}, ${ngay(g.luc.slice(0, 10))}`)), nut("Quên", () => hoiXoa("ghi nhớ này", "ghi-nho/xoa", g.id), "do")))), "Nhập “ghi nhớ: …” để Mây nhớ lâu dài."),
-      s.rieng && await mucRieng(s),
-      h("h2", {}, "Hệ thống"), h("div", { className: "nhom" }, h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, s.tam_dung ? "Việc tự động đang tạm dừng" : "Việc tự động đang chạy"), nut(s.tam_dung ? "Chạy tiếp" : "Tạm dừng", async () => { await api("cau-hinh", { tam_dung: !s.tam_dung }); await ve(); })),
-        s.gio_sang && h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, "Báo việc cần làm lúc"), h("input", { type: "time", value: s.gio_sang, "aria-label": "Báo việc cần làm lúc", style: "width:auto", onchange: lam(async (e) => { await api("cau-hinh", { gio_sang: e.target.value }); noi("Đã lưu giờ báo buổi sáng"); }) })),
+          nut("Xóa", () => hoiXoa("khoản này", "giao-dich/xoa", g.id), "do")))))) : h("p", { className: "trong" }, "Nhập “chi 45k cà phê” để ghi khoản đầu tiên."))]],
+      nhac: ["Nhắc việc", s.tam_dung ? "Đang tạm dừng" : nhac && nhac.quyen !== "bat" ? "Chưa bật thông báo" : [s.gio_sang, s.gio_tong_ket].filter(Boolean).join(" và "), async () => [h("div", { className: "nhom" }, RIENG && (NHAC && (APP || CAI) ? await dongNhac() : h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, `Khi Mây đóng, iPhone không cho Mây tự nhắc. Thêm lịch lặp hằng ngày để ứng dụng Lịch nhắc anh lúc ${s.gio_tong_ket}.`), h("div", { className: "hang" }, nut("Thêm nhắc tổng kết", () => giaoTep("nhac_tong_ket.ics", May.taoIcs({ uid: "may-tong-ket", han: `${hom}T${s.gio_tong_ket}`, ten: "Mở Mây để tổng kết ngày", hang_ngay: true }), "text/calendar")))))),
+                s.gio_sang && h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, "Báo việc cần làm lúc"), h("input", { type: "time", value: s.gio_sang, "aria-label": "Báo việc cần làm lúc", style: "width:auto", onchange: lam(async (e) => { await api("cau-hinh", { gio_sang: e.target.value }); noi("Đã lưu giờ báo buổi sáng"); }) })),
         h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, "Báo cáo công việc lúc"), h("input", { type: "time", value: s.gio_tong_ket, "aria-label": "Báo cáo công việc lúc", style: "width:auto", onchange: lam(async (e) => { await api("cau-hinh", { gio_tong_ket: e.target.value }); noi("Đã lưu giờ báo cáo"); }) })),
-        !RIENG && !s.mau && h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, "Gửi việc sang Mây trên iPhone"), h("p", { className: "phu" }, s.iphone ? "Lần gửi gần nhất: " + ngay(s.iphone.slice(0, 16)) : "Chỉ gửi tên việc, người giao, hạn, nguồn, đã mã hóa. Bắt đầu gửi khi anh hiện mã ghép."), h("div", { className: "hang" }, nut("Hiện mã ghép iPhone", async () => { const { ma } = await api("ma-ghep", {}); mo("Mã ghép iPhone", h("p", {}, "Trên iPhone, mở Mây, vào Cá nhân, nhập mã này rồi bấm Ghép. Không gửi mã cho người khác."), h("p", { style: "font:600 22px/1.7 ui-monospace,Consolas,monospace;margin:14px 0" }, ma)); })))),
-        h("div", { className: "dong" }, h("div", { className: "than phu" }, h("p", {}, trangThaiNguon(s)), h("p", {}, `Đã tiếp nhận ${s.so_tin} tin`), h("p", {}, s.sao_luu ? "Sao lưu gần nhất: " + ngay(s.sao_luu.slice(0, 16)) : s.mau ? "Bản dữ liệu giả không sao lưu" : "Chưa có bản sao lưu"), h("p", {}, "Phiên bản " + s.ban))))];
+        h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than" }, s.tam_dung ? "Việc tự động đang tạm dừng" : "Việc tự động đang chạy"), nut(s.tam_dung ? "Chạy tiếp" : "Tạm dừng", async () => { await api("cau-hinh", { tam_dung: !s.tam_dung }); await ve(); })))]],
+      may: (RIENG ? May.hop : !s.mau) && [RIENG ? "Kết nối máy tính" : "Gửi sang iPhone", RIENG ? (hop ? "Đang nhận từ Zalo, Outlook, Teams" : "Chưa ghép") : s.iphone ? "Đang gửi" : "Chưa gửi", async () => [h("div", { className: "nhom" }, RIENG ? await dongHop_() : h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, "Gửi việc sang Mây trên iPhone"), h("p", { className: "phu" }, s.iphone ? "Lần gửi gần nhất: " + ngay(s.iphone.slice(0, 16)) : "Chỉ gửi tên việc, người giao, hạn, nguồn, đã mã hóa. Bắt đầu gửi khi anh hiện mã ghép."), h("div", { className: "hang" }, nut("Hiện mã ghép iPhone", async () => { const { ma } = await api("ma-ghep", {}); mo("Mã ghép iPhone", h("p", {}, "Trên iPhone, mở Mây, vào Cá nhân, nhập mã này rồi bấm Ghép. Không gửi mã cho người khác."), h("p", { style: "font:600 22px/1.7 ui-monospace,Consolas,monospace;margin:14px 0" }, ma)); })))))]],
+      luu: RIENG && ["Sao lưu và khôi phục", s.sao_luu ? "Gần nhất: " + ngay(s.sao_luu.slice(0, 10)) : "Chưa có bản sao lưu", () => [h("div", { className: "nhom" }, h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, "Lưu một tệp vào ứng dụng Tệp hoặc iCloud Drive. Ai có tệp này đều đọc được nội dung."), h("div", { className: "hang" }, nut("Sao lưu", saoLuu), nut("Khôi phục", chonKhoiPhuc)))))]],
+      nguoi: ["Người liên hệ", `${d.danh_ba.length} người`, () => [khoi("Người liên hệ", rutGon("danh_ba", d.danh_ba.map((n) => h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "than ten" }, n.ten), h("select", { "aria-label": "Vai trò của " + n.ten, style: "width:auto", onchange: lam(async (e) => { await api("danh-ba", { ten: n.ten, vai_tro: e.target.value }); await ve(); }) }, Object.entries(VT).map(([k, t]) => h("option", { value: k, selected: k === n.vai_tro }, t))))))) || h("p", { className: "trong" }, "Người gửi tin cho anh sẽ hiện ở đây để anh chọn vai trò.")]],
+      nho: ["Bộ nhớ của Mây", `${d.ghi_nho.length} ghi nhớ`, () => [khoi("Bộ nhớ của Mây", rutGon("ghi_nho", d.ghi_nho.map((g) => h("div", { className: "dong", style: "align-items:center" }, h("div", { className: "than" }, h("p", {}, g.chu), h("p", { className: "phu" }, `${g.nguon}, ${ngay(g.luc.slice(0, 10))}`)), nut("Quên", () => hoiXoa("ghi nhớ này", "ghi-nho/xoa", g.id), "do")))), "Nhập “ghi nhớ: …” để Mây nhớ lâu dài.")]],
+      he: ["Hệ thống", "Phiên bản " + s.ban, () => [h("div", { className: "nhom" }, RIENG && h("form", { className: "dong", style: "align-items:end", onsubmit: lam(async (e) => { await api("dat-ten", { ten: e.target.ten.value }); await ve(); }) }, h("label", { className: "than", style: "margin:0" }, "Tên của anh", h("input", { name: "ten", value: s.ten_toi, maxLength: 40, required: true })), h("button", { className: "nut" }, "Đổi")),
+        h("div", { className: "dong" }, h("div", { className: "than phu" }, h("p", {}, trangThaiNguon(s)), h("p", {}, `Đã tiếp nhận ${s.so_tin} tin`), h("p", {}, s.sao_luu ? "Sao lưu gần nhất: " + ngay(s.sao_luu.slice(0, 16)) : s.mau ? "Bản dữ liệu giả không sao lưu" : "Chưa có bản sao lưu"), h("p", {}, "Phiên bản " + s.ban))))]],
+    };
+    if (muc && M[muc]) return [h("button", { type: "button", className: "lui", onclick: lam(() => { muc = ""; return ve(); }) }, hinh("M15 5l-7 7 7 7"), "Cá nhân"), h("h1", {}, M[muc][0]), h("div", { className: "muc" }, await M[muc][2]())];
+    const dong = (k) => M[k] && h("button", { type: "button", className: "dong muc-dong", onclick: lam(async () => { muc = k; await ve(); scrollTo(0, 0); }) }, h("span", { className: "o-hinh" }, hinh(HINH[k])), h("span", { className: "than" }, h("span", { className: "ten" }, M[k][0]), h("span", { className: "phu" }, M[k][1])), hinh("M9 5l7 7-7 7"));
+    return [h("h1", {}, "Cá nhân"), TOI && h("p", { className: "phu" }, "Mây của anh " + TOI), h("div", { className: "nhom", style: "margin-top:16px" }, dong("tien"), dong("nguoi"), dong("nho")), h("div", { className: "nhom", style: "margin-top:16px" }, dong("nhac"), dong("may"), dong("luu"), dong("he"))];
   },
 };
 const dongLich = (s) => RIENG ? h("button", { className: "dong", type: "button", style: "align-items:center", onclick: lam(() => moLich(s)) }, h("span", { className: "nhan" }, s.bat_dau.slice(11, 16)), h("span", { className: "than ten" }, s.tieu_de)) : h("div", { className: "dong", style: "align-items:center" }, h("span", { className: "nhan" }, s.bat_dau.slice(11, 16)), h("span", { className: "than ten" }, s.tieu_de), nut("Xóa", () => hoiXoa("lịch này", "lich/xoa", s.id), "do"));
@@ -167,8 +222,8 @@ function hoiXoa(ten, duong, id) { mo(`Xóa ${ten}?`, h("p", { className: "phu" }
 const nhacLich = (ma, uid, han, ten) => nut("Nhắc bằng Lịch iPhone", () => giaoTep(`nhac_${ma}.ics`, May.taoIcs({ uid, han, ten }), "text/calendar"));
 function moLich(s) {
   const t = oTen(s.tieu_de), n = h("input", { type: "date", required: true, value: s.bat_dau.slice(0, 10) }), g = h("input", { type: "time", required: true, value: s.bat_dau.slice(11, 16) });
-  mo("Lịch", h("form", { onsubmit: lam(async () => { await api("lich/sua", { id: s.id, tieu_de: mot(t), bat_dau: `${n.value}T${g.value}` }); dongHop(); await ve(); noi("Đã lưu"); }) }, h("label", {}, "Nội dung", t), h("div", { className: "doi" }, h("label", {}, "Ngày", n), h("label", {}, "Giờ", g)),
-    h("div", { className: "hang" }, h("button", { className: "nut chinh" }, "Lưu"), nhacLich("lich_" + s.id, "may-lich-" + s.id, s.bat_dau, s.tieu_de), nut("Xóa", () => hoiXoa("lịch này", "lich/xoa", s.id), "do"))));
+  mo(s.id ? "Lịch" : "Thêm lịch", h("form", { onsubmit: lam(async () => { await api(s.id ? "lich/sua" : "lich/them", { id: s.id, tieu_de: mot(t), bat_dau: `${n.value}T${g.value}` }); dongHop(); await ve(); noi("Đã lưu"); }) }, h("label", {}, "Nội dung", t), h("div", { className: "doi" }, h("label", {}, "Ngày", n), h("label", {}, "Giờ", g)),
+    h("div", { className: "chan" }, h("button", { className: "nut chinh" }, "Lưu"), s.id > 0 && nhacLich("lich_" + s.id, "may-lich-" + s.id, s.bat_dau, s.tieu_de), s.id > 0 && nut("Xóa", () => hoiXoa("lịch này", "lich/xoa", s.id), "do"))));
 }
 
 async function moViec(v) {
@@ -187,8 +242,8 @@ async function moViec(v) {
       h("label", {}, "Trạng thái", chon("trang_thai", TT)), h("label", {}, "Lĩnh vực", chon("linh_vuc", LV)), h("label", {}, "Quan trọng", chon("quan_trong", { 1: "Thấp", 2: "Vừa", 3: "Cao" })), h("label", {}, "Người làm", f("nguoi_lam", h("input", { value: v.nguoi_lam })))),
     v.han_goc && h("p", { className: "phu", style: "margin-top:8px" }, `Hạn lấy từ câu: “${v.han_goc}”`), v.lich_nhac && h("p", { className: "phu" }, "Nhắc: " + v.lich_nhac), v.buoc_tiep && h("p", { className: "phu" }, "Bước tiếp: " + v.buoc_tiep),
     h("label", {}, "Ghi chú", f("mo_ta", h("textarea", { rows: 3, value: v.mo_ta }))),
-    h("div", { className: "hang" }, h("button", { className: "nut chinh" }, "Lưu"), v.trang_thai !== "hoan_thanh" && nut("Đã xong", () => luu({ trang_thai: "hoan_thanh", bang_chung: "Anh xác nhận" })), RIENG && !(NHAC && (APP || CAI)) && v.han && nhacLich(v.ma, `may-${v.ma}-${v.id}`, v.han, v.tieu_de)),
-    h("h2", {}, "Lịch sử"), h("div", {}, ls.map((l) => h("p", { className: "phu" }, `${l.luc.slice(8, 10)}/${l.luc.slice(5, 7)} ${l.luc.slice(11, 16)} · ${TRUONG[l.truong] || l.truong}` + (["tao", "cam_ket", "nhac_lai"].includes(l.truong) ? "" : `: ${doc(l.truong, l.cu)} thành ${doc(l.truong, l.moi)}`) + ` (${l.nguon})`)))));
+    h("details", {}, h("summary", {}, "Lịch sử thay đổi"), h("div", {}, ls.map((l) => h("p", { className: "phu" }, `${l.luc.slice(8, 10)}/${l.luc.slice(5, 7)} ${l.luc.slice(11, 16)} · ${TRUONG[l.truong] || l.truong}` + (["tao", "cam_ket", "nhac_lai"].includes(l.truong) ? "" : `: ${doc(l.truong, l.cu)} thành ${doc(l.truong, l.moi)}`) + ` (${l.nguon})`)))),
+    h("div", { className: "chan" }, h("button", { className: "nut chinh" }, "Lưu"), v.trang_thai !== "hoan_thanh" && nut("Đã xong", () => luu({ trang_thai: "hoan_thanh", bang_chung: "Anh xác nhận" })), RIENG && !(NHAC && (APP || CAI)) && v.han && nhacLich(v.ma, `may-${v.ma}-${v.id}`, v.han, v.tieu_de))));
 }
 
 function moTongKet(t) {
@@ -247,14 +302,6 @@ async function dongHop_() {
   return h("form", { className: "dong", onsubmit: lam(async (e) => { const m = await May.ghepHop(e.target.ma.value); await ve(); noi(`Đã ghép với máy tính${m.length ? `, có ${m.length} việc chờ xác nhận` : ""}`); }) }, h("div", { className: "than" }, h("label", { style: "margin:0" }, "Nhận việc từ Zalo, Outlook, Teams trên máy tính", h("input", { name: "ma", required: true, maxLength: 40, placeholder: "Mã ghép 28 ký tự", autocomplete: "off", autocapitalize: "characters", spellcheck: false })),
     h("p", { className: "phu" }, "Trên máy tính, anh mở Mây, vào Cá nhân, bấm Hiện mã ghép iPhone."), h("div", { className: "hang" }, h("button", { className: "nut chinh" }, "Ghép"))));
 }
-async function mucRieng(s) {
-  const n = new Date(), hom = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
-  return [h("h2", {}, "Sao lưu và nhắc giờ"), h("div", { className: "nhom" },
-    h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, "Lưu một tệp vào ứng dụng Tệp hoặc iCloud Drive. Ai có tệp này đều đọc được nội dung."), h("div", { className: "hang" }, nut("Sao lưu", saoLuu), nut("Khôi phục", chonKhoiPhuc)))),
-    NHAC && (APP || CAI) ? await dongNhac() : h("div", { className: "dong" }, h("div", { className: "than" }, h("p", {}, `Khi Mây đóng, iPhone không cho Mây tự nhắc. Thêm lịch lặp hằng ngày để ứng dụng Lịch nhắc anh lúc ${s.gio_tong_ket}.`), h("div", { className: "hang" }, nut("Thêm nhắc tổng kết", () => giaoTep("nhac_tong_ket.ics", May.taoIcs({ uid: "may-tong-ket", han: `${hom}T${s.gio_tong_ket}`, ten: "Mở Mây để tổng kết ngày", hang_ngay: true }), "text/calendar"))))),
-    May.hop && await dongHop_(),
-    h("form", { className: "dong", style: "align-items:end", onsubmit: lam(async (e) => { await api("dat-ten", { ten: e.target.ten.value }); await ve(); }) }, h("label", { className: "than", style: "margin:0" }, "Tên của anh", h("input", { name: "ten", value: s.ten_toi, maxLength: 40, required: true })), h("button", { className: "nut" }, "Đổi")))];
-}
 async function moDanTin() {
   const { danh_ba } = await api("ca-nhan"), f = {}, g = (k, e) => (f[k] = e), ds = h("datalist", { id: "ds_ten" }, danh_ba.map((n) => h("option", { value: n.ten })));
   const an = () => { f.o_nguoi.hidden = !f.nhom.checked || f.toi.checked; f.o_vai.hidden = f.nhom.checked && f.toi.checked; f.vai.value = danh_ba.find((n) => n.ten === (f.nhom.checked ? f.nguoi : f.ht).value.trim())?.vai_tro ?? f.vai.value; };
@@ -297,7 +344,7 @@ async function ve() {
   $("tab").replaceChildren(...TAB.map(([k, n, d]) => h("button", { type: "button", "aria-current": k === tab ? "page" : false, onclick: lam(() => doi(k)) }, hinh(d), h("span", {}, n))));
   $("duoi").hidden = chao;
 }
-async function doi(k) { tab = k; await ve(); scrollTo(0, 0); }
+async function doi(k) { tab = k; muc = ""; tim = ""; tuan = 0; chonNgay = ""; await ve(); scrollTo(0, 0); }
 $("nhap").addEventListener("submit", lam(async () => {
   const o = $("o"), chu = o.value.trim(); if (!chu) return;
   const r = await api("noi", { chu }); o.value = "";

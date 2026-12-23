@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.5.0";
+  const BAN = "0.6.0";
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -202,7 +202,7 @@
       const xoa = (b) => { s[b] = s[b].filter((x) => x.id !== +o.id); };
       switch (duong) {
         case "hom-nay": return this.homNay();
-        case "viec": return this.viec(true);
+        case "viec": { const x = new Map(); for (const l of s.lich_su) if (l.truong === "trang_thai" && l.moi === "hoan_thanh") x.set(l.nhiem_vu_id, l.luc); return this.viec(true).map((v) => ({ ...v, xong_luc: x.get(v.id) || "" })); }
         case "lich": return { su_kien: s.su_kien.filter((x) => x.bat_dau >= iso(this.nay).slice(0, 10)).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1)), viec: this.viec().filter((v) => v.han && v.trang_thai !== "cho_xac_nhan") };
         case "ca-nhan": return { giao_dich: s.giao_dich.slice(-100).reverse(), ghi_nho: s.ghi_nho.slice(-200).reverse(), danh_ba: [...s.danh_ba].sort((a, b) => !!a.vai_tro - !!b.vai_tro || a.ten.localeCompare(b.ten, "vi")), he_thong: this.heThong() };
         case "noi": return this.noi(o.chu, !!o.la_viec);
@@ -225,6 +225,10 @@
         case "giao-dich": { const g = s.giao_dich.find((x) => x.id === +o.id); if (!g || !TIEN.includes(o.trang_thai)) throw new LoiNhap("Trạng thái không hợp lệ"); g.trang_thai = o.trang_thai; return; }
         case "giao-dich/xoa": return xoa("giao_dich");
         case "ghi-nho/xoa": return xoa("ghi_nho");
+        case "lich/them": {
+          const t = nfc(o.tieu_de).slice(0, 200), b = kiemHan(o.bat_dau); if (!t || !b || b.length < 11) throw new LoiNhap("Lịch cần có nội dung, ngày và giờ");
+          s.su_kien.push({ id: this.id(), bat_dau: b, tieu_de: t, linh_vuc: "cong_ty" }); return;
+        }
         case "lich/sua": {
           const e = s.su_kien.find((x) => x.id === +o.id), t = nfc(o.tieu_de).slice(0, 200), b = kiemHan(o.bat_dau);
           if (!e) throw new LoiNhap("Không có lịch này"); if (!t || !b?.includes("T")) throw new LoiNhap("Lịch cần có nội dung, ngày và giờ");
