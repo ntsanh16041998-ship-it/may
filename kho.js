@@ -3,8 +3,8 @@
 // Toàn bộ dữ liệu là một bản ghi trong IndexedDB; mỗi thao tác đọc, sửa, ghi trong một giao dịch nên hỏng giữa chừng thì không ghi gì.
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
-  const { nfc, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.4.1";
+  const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
+  const BAN = "0.4.2";
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -112,33 +112,41 @@
         trang_thai: pt.do_chac < 0.8 ? "cho_xac_nhan" : giao ? "cho_nguoi_khac" : "moi", hoi_thoai, buoc_tiep: giao ? "Kiểm tra phản hồi khi gần đến hạn" : "", lich_nhac: loai === "mua_sam" ? "Đề xuất: trước giờ về nhà" : "" }, src).id, true];
     }
 
-    noi(chu) {
+    noi(chu, laViec = false) { // laViec: anh bấm "Lưu thành việc", nên không coi là câu hỏi nữa
       const s = nfc(chu).slice(0, 5000), t = s.toLowerCase(), nay = this.nay;
       if (!s) throw new LoiNhap("Anh chưa nhập nội dung");
-      if (/^(hôm nay|việc hôm nay|kế hoạch|có gì|tình hình)/u.test(t) && t.split(" ").length <= 8 && !timHan(s.replace(/^hôm nay/iu, ""), nay)[0]) {
-        const h = this.homNay();
-        return { loai: "hoi", tra_loi: `Hôm nay anh có ${h.so_mo} việc đang mở, ${h.qua_han.length} việc quá hạn, ${h.cho_nguoi_khac.length} việc chờ người khác.`, viec: h.ba_viec };
-      }
-      for (const [mau, ten, loc] of [[/quá hạn|trễ hạn/u, "quá hạn", (v) => v.qua_han], [/chờ ai|đang chờ|chờ phản hồi/u, "đang chờ người khác", (v) => v.trang_thai === "cho_nguoi_khac"], [/sếp giao/u, "sếp giao", (v) => v.loai === "sep_giao"], [/mua gì|đi chợ|danh sách mua/u, "cần mua", (v) => v.loai === "mua_sam"]])
-        if (mau.test(t) && t.split(" ").length <= 8) { const ds = this.viec().filter(loc); return { loai: "hoi", tra_loi: ds.length ? `Có ${ds.length} việc ${ten}.` : `Không có việc nào ${ten}.`, viec: ds }; }
+      if (!laViec) { const [hoi, ngay] = cauHoi(s, nay); if (hoi) return { loai: "hoi", ...this.traLoiHoi(hoi, ngay) }; }
       let m = /^(?:tìm|tra) (.+)/u.exec(t);
-      if (m) return { loai: "hoi", ...this.tim(m[1]) };
+      if (m && !laViec) return { loai: "hoi", ...this.tim(m[1]) };
       m = /^(?:ghi nhớ|nhớ là|nhớ rằng)[: ]+(.+)/iu.exec(s);
       if (m) { this.s.ghi_nho.push({ id: this.id(), luc: iso(nay), chu: m[1], nguon: "Anh nói với Mây" }); return { loai: "ghi_nho", tra_loi: "Mây đã ghi nhớ." }; }
-      const tien = timTien(s); m = /^(đã chi|chi|đã mua|trả tiền|đã trả|thu|nhận|lương|dự kiến chi|dự chi)(?![\p{L}\p{N}_])/u.exec(t);
-      if (tien && m) {
+      const tien = timTien(s); m = /^(đã chi|chi|đã mua|trả tiền|đã trả|thu|nhận|lương|dự kiến chi|dự chi)(?![\p{L}\p{N}_])(?! (?:xếp|thập|dọn|gom|hồi|tiết|hồ sơ|bàn giao))/u.exec(t);
+      if (tien && m && !laViec) {
         const chieu = ["thu", "nhận", "lương"].includes(m[1]) ? "thu" : "chi", du = m[1].startsWith("dự");
         this.s.giao_dich.push({ id: this.id(), luc: iso(nay), chieu, so_tien: tien, noi_dung: s, trang_thai: du ? "du_kien" : "cho_xac_nhan" });
         return { loai: "tien", tra_loi: `Mây ghi ${du ? "khoản dự kiến " : ""}${chieu} ${String(tien).replace(/\B(?=(\d{3})+$)/g, ".")} đồng${du ? "." : ", chờ anh xác nhận."}` };
       }
       const [han, cum] = timHan(s, nay);
-      if (/^(?:lịch|họp)(?![\p{L}\p{N}_])/u.test(t) && han?.includes("T")) {
+      if (!laViec && (/^(?:lịch|họp)(?![\p{L}\p{N}_])/u.test(t) || /^(?:lịch |tôi |anh |mình |có )*họp(?![\p{L}\p{N}_])/u.test(nfc(tenLich(s, cum)).toLowerCase())) && han?.includes("T")) {
         this.s.su_kien.push({ id: this.id(), bat_dau: han, tieu_de: tieuDe(tenLich(s.replace(/^lịch[: ]+/iu, ""), cum), "", this.toi), linh_vuc: "cong_ty" });
         return { loai: "lich", tra_loi: `Mây đã thêm lịch lúc ${han.slice(11)} ngày ${han.slice(8, 10)}/${han.slice(5, 7)}.` };
       }
       const mua = /^(?:nhớ |cần )?mua(?![\p{L}\p{N}_])/u.test(t);
       const v = this.themViec({ tieu_de: tieuDe(s, cum, this.toi), han, han_goc: cum, linh_vuc: mua ? "gia_dinh" : linhVuc(s), du_an: duAn(s), loai: mua ? "mua_sam" : "", nguoi_giao: this.toi });
-      return { loai: "viec", tra_loi: "Mây đã thêm việc" + (han ? `, hạn ${cum}.` : ". Việc này chưa có hạn."), viec: [this.xem(v)] };
+      return { loai: "viec", tra_loi: "Mây đã thêm việc" + (han ? `, hạn ${cum.toLowerCase()}.` : ". Việc này chưa có hạn."), viec: [this.xem(v)] };
+    }
+    traLoiHoi(hoi, ngay) {
+      const v = this.viec();
+      if (hoi === "khac") return { tra_loi: "Mây chưa trả lời được câu này. Nếu đây là việc cần làm, anh bấm Lưu thành việc.", viec: [] };
+      if (hoi === "ngay") {
+        const nay = ngay === iso(this.nay).slice(0, 10), ten = nay ? "Hôm nay" : `Ngày ${ngay.slice(8)}/${ngay.slice(5, 7)}`;
+        const lich = this.s.su_kien.filter((x) => x.bat_dau.slice(0, 10) === ngay).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1)), duoi = lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "";
+        if (nay) { const h = this.homNay(); return { tra_loi: (h.so_mo ? `Hôm nay anh có ${h.so_mo} việc đang mở, ${h.qua_han.length} việc quá hạn, ${h.cho_nguoi_khac.length} việc chờ người khác.` : "Hôm nay anh chưa có việc nào đang mở.") + duoi, viec: h.ba_viec }; }
+        const ds = v.filter((x) => (x.han ?? "").slice(0, 10) === ngay);
+        return { tra_loi: (ds.length ? `${ten} có ${ds.length} việc đến hạn.` : `${ten} chưa có việc nào đến hạn.`) + duoi, viec: ds };
+      }
+      const [ten, loc] = { mo: ["đang mở", () => true], qua_han: ["quá hạn", (x) => x.qua_han], cho: ["đang chờ người khác", (x) => x.trang_thai === "cho_nguoi_khac"], sep: ["sếp giao", (x) => x.loai === "sep_giao"], mua: ["cần mua", (x) => x.loai === "mua_sam"] }[hoi];
+      const ds = v.filter(loc); return { tra_loi: ds.length ? `Có ${ds.length} việc ${ten}.` : `Không có việc nào ${ten}.`, viec: ds };
     }
     tim(tu) {
       const x = nfc(tu).toLowerCase(), co = (...a) => a.join(" ").toLowerCase().includes(x);
@@ -197,7 +205,7 @@
         case "viec": return this.viec(true);
         case "lich": return { su_kien: s.su_kien.filter((x) => x.bat_dau >= iso(this.nay).slice(0, 10)).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1)), viec: this.viec().filter((v) => v.han && v.trang_thai !== "cho_xac_nhan") };
         case "ca-nhan": return { giao_dich: s.giao_dich.slice(-100).reverse(), ghi_nho: s.ghi_nho.slice(-200).reverse(), danh_ba: [...s.danh_ba].sort((a, b) => !!a.vai_tro - !!b.vai_tro || a.ten.localeCompare(b.ten, "vi")), he_thong: this.heThong() };
-        case "noi": return this.noi(o.chu);
+        case "noi": return this.noi(o.chu, !!o.la_viec);
         case "viec/sua": { const { id, ...r } = o; return this.suaViec(id, r); }
         case "viec/bo-qua": return this.suaViec(o.id, { trang_thai: "da_huy" }, "Anh bỏ qua đề xuất");
         case "tong-ket": return this.xongTongKet(o);

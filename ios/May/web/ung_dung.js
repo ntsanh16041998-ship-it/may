@@ -121,7 +121,7 @@ const MAN = {
     return [h("h1", {}, "Mây AI"), !thoai.length && [h("p", { className: "phu" }, "Bản này hiểu theo quy tắc, xử lý tại máy, chưa nối AI. Anh bấm một câu mẫu rồi sửa lại:"),
         h("div", { className: "chon" }, ["chiều mai gửi hồ sơ dự án A", "chi 45k cà phê", "họp giao ban 9h sáng mai", "ghi nhớ: ", "đang chờ ai", "tìm hồ sơ"].map((c) => h("button", { type: "button", onclick: () => { $("o").value = c; $("o").focus(); } }, c.trim())))],
       RIENG && h("div", { className: "hang" }, nut("Dán tin nhắn để Mây đọc", moDanTin)),
-      h("div", { role: "log", "aria-live": "polite", style: "margin-top:12px" }, thoai.map((t) => h("div", {}, h("p", { className: "loi-noi" + (t.toi ? " toi" : "") }, t.chu), t.viec?.length ? h("div", { className: "nhom" }, t.viec.map((v) => dongViec(moi.get(v.id) || v))) : null, t.ghi_nho?.map((g) => h("p", { className: "loi-noi" }, g.chu)))))];
+      h("div", { role: "log", "aria-live": "polite", style: "margin-top:12px" }, thoai.map((t) => h("div", {}, h("p", { className: "loi-noi" + (t.toi ? " toi" : "") }, t.chu), t.viec?.length ? h("div", { className: "nhom" }, t.viec.map((v) => dongViec(moi.get(v.id) || v))) : null, t.ghi_nho?.map((g) => h("p", { className: "loi-noi" }, g.chu)), t.goc && h("div", { className: "hang" }, nut("Lưu thành việc", async () => { const r = await api("noi", { chu: t.goc, la_viec: true }); delete t.goc; thoai.push({ chu: r.tra_loi, viec: r.viec }); await ve(); scrollTo(0, document.body.scrollHeight); })))))];
   },
   async lich() {
     const d = await lay("lich"), m = new Map();
@@ -269,7 +269,7 @@ if (RIENG) {
   if (!APP && "serviceWorker" in navigator) {
     const cu = !!navigator.serviceWorker.controller; let dk;
     navigator.serviceWorker.register("sw.js").then((r) => { dk = r; }).catch(() => {});
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (cu) noi("Mây có bản mới", ["Cập nhật", () => location.reload()], false, true); });
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!cu) return; if (!$("o").value && !thoai.length && !document.querySelector("dialog[open], main :is(input, textarea, select):focus")) return location.reload(); noi("Mây có bản mới", ["Cập nhật", () => location.reload()], false, true); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) dk?.update().catch(() => {}); });
   }
 }
@@ -288,7 +288,7 @@ async function doi(k) { tab = k; await ve(); scrollTo(0, 0); }
 $("nhap").addEventListener("submit", lam(async () => {
   const o = $("o"), chu = o.value.trim(); if (!chu) return;
   const r = await api("noi", { chu }); o.value = "";
-  thoai.push({ toi: true, chu }, { chu: r.tra_loi, viec: r.viec, ghi_nho: r.ghi_nho }); thoai = thoai.slice(-60);
+  thoai.push({ toi: true, chu }, { chu: r.tra_loi, viec: r.viec, ghi_nho: r.ghi_nho, goc: r.loai === "hoi" && chu }); thoai = thoai.slice(-60);
   tab = "may"; await ve(); scrollTo(0, document.body.scrollHeight);
 }));
 // Khi bàn phím điện thoại mở: nâng ô nhập và hộp thoại lên trên bàn phím, ẩn thanh điều hướng cho rộng chỗ.
