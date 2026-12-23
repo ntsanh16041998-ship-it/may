@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.4.3";
+  const BAN = "0.5.0";
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -207,6 +207,19 @@
         case "ca-nhan": return { giao_dich: s.giao_dich.slice(-100).reverse(), ghi_nho: s.ghi_nho.slice(-200).reverse(), danh_ba: [...s.danh_ba].sort((a, b) => !!a.vai_tro - !!b.vai_tro || a.ten.localeCompare(b.ten, "vi")), he_thong: this.heThong() };
         case "noi": return this.noi(o.chu, !!o.la_viec);
         case "viec/sua": { const { id, ...r } = o; return this.suaViec(id, r); }
+        case "nhan-hop": {
+          const da = new Set((s.da_nhan ??= [])), ds = Array.isArray(o.viec) ? o.viec : [], moi = [];
+          for (const v of ds.slice(0, 200)) {
+            const ten = nfc(v?.ten).slice(0, 200), nguon = ["Zalo", "Outlook", "Teams"].includes(v?.nguon) ? v.nguon : null;
+            if (!ten || !nguon || typeof v.khoa !== "string" || da.has(v.khoa)) continue;
+            da.add(v.khoa); s.da_nhan.push(v.khoa);
+            if (this.viec().some((x) => x.tieu_de.toLowerCase() === ten.toLowerCase())) continue; // anh đã tự ghi việc này rồi
+            let han = null; try { han = kiemHan(v.han); } catch {}
+            const giao = v.loai === "toi_giao" || v.loai === "cho_nguoi_khac";
+            moi.push(this.themViec({ tieu_de: ten, han, nguoi_giao: giao ? this.toi : nfc(v.giao).slice(0, 80), linh_vuc: linhVuc(ten), du_an: duAn(ten), loai: ["sep_giao", "yeu_cau", "cam_ket", "mua_sam", "toi_giao"].includes(v.loai) ? v.loai : "", quan_trong: v.loai === "sep_giao" ? 3 : 2, trang_thai: "cho_xac_nhan", ly_do: `máy tính tìm thấy trong ${nguon}` }, nguon));
+          }
+          s.da_nhan = s.da_nhan.slice(-2000); return moi.map((v) => ({ id: v.id, tieu_de: v.tieu_de, nguon: v.nguon, han: v.han }));
+        }
         case "viec/bo-qua": return this.suaViec(o.id, { trang_thai: "da_huy" }, "Anh bỏ qua đề xuất");
         case "tong-ket": return this.xongTongKet(o);
         case "giao-dich": { const g = s.giao_dich.find((x) => x.id === +o.id); if (!g || !TIEN.includes(o.trang_thai)) throw new LoiNhap("Trạng thái không hợp lệ"); g.trang_thai = o.trang_thai; return; }
@@ -285,14 +298,14 @@
   function baoNgay(id, s, nay) {
     const hom = ngayCua(nay), k = new Kho(s, nay), mo = k.viec().filter((v) => !["cho_xac_nhan", "tam_hoan"].includes(v.trang_thai)), tre = mo.filter((v) => v.qua_han).length;
     const ke = (ds) => ds.slice(0, 5).map((v) => (v.trang_thai === "cho_nguoi_khac" ? `Hỏi lại ${v.nguoi_lam}: ` : "") + v.tieu_de + (v.han?.startsWith(hom + "T") ? ` (${v.han.slice(11)})` : "")).join("; ") + (ds.length > 5 ? `; và ${ds.length - 5} việc khác` : "");
-    const them = tre ? `, ${tre} việc quá hạn` : "";
+    const them = tre ? `, ${tre} việc quá hạn` : "", cho = k.viec().filter((v) => v.trang_thai === "cho_xac_nhan"), xn = cho.length ? ` ${cho.length} việc chờ anh xác nhận: ${ke(cho)}.` : "";
     if (id === "sang") {
       const den = mo.filter((v) => v.han && v.han.slice(0, 10) <= hom), lich = s.su_kien.filter((x) => x.bat_dau.slice(0, 10) === hom).sort((a, b) => (a.bat_dau < b.bat_dau ? -1 : 1));
-      return (den.length ? `${den.length} việc cần làm${them}: ${ke(den)}.` : `Chưa có việc nào đến hạn hôm nay, ${mo.length} việc đang mở.`) + (lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "");
+      return (den.length ? `${den.length} việc cần làm${them}: ${ke(den)}.` : `Chưa có việc nào đến hạn hôm nay, ${mo.length} việc đang mở.`) + (lich.length ? ` Lịch: ${lich.map((x) => `${x.bat_dau.slice(11, 16)} ${x.tieu_de}`).join("; ")}.` : "") + xn;
     }
     const xong = new Set(s.lich_su.filter((l) => l.truong === "trang_thai" && l.moi === "hoan_thanh" && l.luc.slice(0, 10) === hom).map((l) => l.nhiem_vu_id)), da = s.viec.filter((v) => xong.has(v.id) && v.trang_thai === "hoan_thanh").length;
     const con = mo.filter((v) => v.han && v.han.slice(0, 10) <= hom);
-    return `Đã xong ${da} việc, còn ${mo.length} việc đang mở${them}.` + (con.length ? ` Chưa xong hôm nay: ${ke(con)}.` : "") + " Mở Mây để chốt.";
+    return `Đã xong ${da} việc, còn ${mo.length} việc đang mở${them}.` + (con.length ? ` Chưa xong hôm nay: ${ke(con)}.` : "") + xn + " Mở Mây để chốt.";
   }
 
   // Khi bị đánh thức đúng giờ: những lời nhắc rơi vào phút này; nếu tin tới trễ thì lấy trong một giờ vừa qua.
@@ -335,6 +348,8 @@
   }
   window.May = {
     goi: (duong, o = {}) => giaoDich((s) => ({ tra: new Kho(s).goi(duong, o), s })),
+    // Ngăn nhỏ cạnh dữ liệu chính, không nằm trong tệp sao lưu.
+    ngan: async (ten, gt) => { const d = await db(); return new Promise((ok, loi) => { const t = d.transaction("kho", gt === undefined ? "readonly" : "readwrite"), k = t.objectStore("kho"), r = gt === undefined ? k.get("ngan:" + ten) : k.put(gt, "ngan:" + ten); t.oncomplete = () => ok(r.result); t.onabort = () => loi(new Error("Chưa ghi được, anh thử lại")); }); },
     khoiPhuc: (chu) => { const moi = docSaoLuu(chu); return giaoDich(() => ({ s: moi })); }, docSaoLuu, taoIcs, lichNhac, thuDenGio: denGio,
     datLaiNhac: () => giaoDich((s) => ({ tra: s, s })).then((s) => { baoApp(s, false); return hang; }),
     denGio: () => giaoDich((s) => ({ tra: denGio(s), s })),

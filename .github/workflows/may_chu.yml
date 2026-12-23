@@ -19,7 +19,7 @@ jobs:
         run: |
           set -o pipefail
           npx wrangler deploy --dry-run
-          npx wrangler dev --port 8787 --var NOI_THU:http://127.0.0.1:9000 > may_chu.log 2>&1 &
+          npx wrangler dev --port 8787 --var NOI_THU:http://127.0.0.1:9000 --var THE_BAM:add5b41fc5a881fc87ef4640581ed5ff7fe5eab39640b3a3e6e8b90f0aa71730 > may_chu.log 2>&1 &
           python3 may_chu/kiem_thu.py 2>&1 | tee thu.log
       - if: always()
         run: |

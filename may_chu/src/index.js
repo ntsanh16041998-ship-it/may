@@ -57,6 +57,27 @@ export class HenGio extends DurableObject {
   }
 }
 
+// Hộp chuyển việc từ máy tính của anh sang iPhone. Chỉ giữ một gói đã mã hóa, máy chủ không có chìa khóa; quá 14 ngày không có gói mới thì xóa.
+export class HopThu extends DurableObject {
+  async gui(goi) { await this.ctx.storage.put("goi", goi); await this.ctx.storage.setAlarm(Date.now() + 14 * 864e5); return (await this.ctx.storage.get("may")) ?? null; }
+  async lay(may) { if (may) await this.ctx.storage.put("may", may); return (await this.ctx.storage.get("goi")) ?? null; }
+  async xoa() { await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); }
+  async alarm() { await this.ctx.storage.delete("goi"); }
+}
+
+async function hop(d, chu, env, tra) {
+  let o; try { if (chu.length > 150000) throw 0; o = JSON.parse(chu); } catch { return tra({ loi: "Dữ liệu sai" }, 400); }
+  // THE_BAM là mã băm của thẻ, đặt lúc cài máy chủ, nên chỉ hai máy có mã ghép mới dùng được hộp này.
+  const b = /^[0-9a-f]{64}$/.test(o?.the) && [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(o.the)))].map((x) => x.toString(16).padStart(2, "0")).join("");
+  if (!env.THE_BAM || !b || b !== env.THE_BAM) return tra({ loi: "Không được phép" }, 403);
+  const h = env.HOP.get(env.HOP.idFromName(b));
+  if (d === "/hop/xoa") { await h.xoa(); return tra({ ok: true }); }
+  if (d === "/hop/lay") return o.ma === undefined || /^[0-9a-f]{64}$/.test(o.ma) ? tra({ goi: await h.lay(o.ma) }) : tra({ loi: "Mã sai" }, 400);
+  if (typeof o.goi !== "string" || !/^[A-Za-z0-9+/]{40,140000}={0,2}$/.test(o.goi)) return tra({ loi: "Dữ liệu sai" }, 400);
+  const may = await h.gui(o.goi);
+  return tra({ ok: true, bao: o.bao === true && may ? await env.MAY.get(env.MAY.idFromName(may)).gui() : 0 });
+}
+
 function noiHopLe(s, env) {
   let u; try { u = new URL(s); } catch { return false; }
   if (env.NOI_THU && u.origin === env.NOI_THU) return true; // chỉ đặt khi chạy thử
@@ -70,6 +91,8 @@ export default {
     if (q.method === "OPTIONS") return new Response(null, { status: 204, headers: dau });
     const d = new URL(q.url).pathname;
     if (q.method === "GET" && d === "/khoa") return tra({ khoa: await env.KHOA.get(env.KHOA.idFromName("chung")).chung() });
+    if (q.method === "POST" && d === "/hop/gui") return hop(d, await q.text(), env, tra); // máy tính gọi, không phải trang web nên không có Origin
+    if (q.method === "POST" && ["/hop/lay", "/hop/xoa"].includes(d)) return q.headers.get("Origin") === env.TRANG ? hop(d, await q.text(), env, tra) : tra({ loi: "Không được phép" }, 403);
     if (q.method !== "POST" || !["/dat", "/xoa", "/thu"].includes(d)) return tra({ loi: "Không có" }, 404);
     if (q.headers.get("Origin") !== env.TRANG) return tra({ loi: "Không được phép" }, 403);
     const chu = await q.text(); let o;
