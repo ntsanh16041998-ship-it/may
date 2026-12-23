@@ -1,7 +1,7 @@
 {
   // Máy chủ nhắc giờ của Mây, chạy ở gói miễn phí của Cloudflare.
   "name": "may-nhac",
-  "main": "src/index.js",
+  "main": "may_chu/src/index.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "observability": { "enabled": false }, // không ghi nhật ký

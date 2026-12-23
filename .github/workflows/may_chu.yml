@@ -2,14 +2,14 @@ name: Máy chủ nhắc giờ
 on:
   push:
     branches: [main]
-    paths: ["may_chu/**", ".github/workflows/may_chu.yml"]
+    paths: ["may_chu/**", "wrangler.jsonc", "package.json", ".github/workflows/may_chu.yml"]
 permissions:
   contents: write # chỉ để đẩy nhật ký thử sang nhánh ket-qua-may-chu
 jobs:
   thu:
+    if: github.repository == 'ntsanh16041998-ship-it/may'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    defaults: { run: { working-directory: may_chu } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,8 +18,9 @@ jobs:
       - name: Chạy thử với dịch vụ thông báo giả
         run: |
           set -o pipefail
+          npx wrangler deploy --dry-run
           npx wrangler dev --port 8787 --var NOI_THU:http://127.0.0.1:9000 > may_chu.log 2>&1 &
-          python3 kiem_thu.py 2>&1 | tee thu.log
+          python3 may_chu/kiem_thu.py 2>&1 | tee thu.log
       - if: always()
         run: |
           mkdir kq && cp *.log kq/ && cd kq && git init -q -b ket-qua-may-chu && git add -A

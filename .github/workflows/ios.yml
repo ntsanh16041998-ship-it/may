@@ -8,6 +8,7 @@ permissions:
   contents: write # chỉ để đẩy kết quả dựng sang nhánh ban-dung
 jobs:
   dung:
+    if: github.repository == 'ntsanh16041998-ship-it/may'
     runs-on: macos-26
     timeout-minutes: 40
     defaults: { run: { working-directory: ios } }
