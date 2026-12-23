@@ -63,9 +63,7 @@ final class MayUITests: XCTestCase {
         UIPasteboard.general.string = "Em gửi anh bản vẽ khối A trước 16h ngày mai nhé"
         bam("Dán tin nhắn"); bam("Dán từ bộ nhớ tạm")
         dongYHeThong(["Allow Paste", "Cho phép dán"])
-        co("bản vẽ khối A"); sleep(1); anh("07_dan_tin"); bam("Đóng"); 
-        let bo = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Bỏ'")).firstMatch
-        if bo.waitForExistence(timeout: 3) { bo.tap() }
+        co("bản vẽ khối A"); sleep(1); anh("07_dan_tin"); bam("Đóng"); co("Đóng lần nữa để bỏ"); bam("Đóng")
 
         // Nhắc giờ và sao lưu
         bam("Cá nhân"); co("Đang hẹn 3 lần nhắc"); anh("08_ca_nhan")
