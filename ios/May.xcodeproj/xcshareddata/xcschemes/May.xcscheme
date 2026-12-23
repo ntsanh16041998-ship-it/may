@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2600" version="1.7">
+<BuildAction><BuildActionEntries><BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
+<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="00A100000000000000000013" BuildableName="May.app" BlueprintName="May" ReferencedContainer="container:May.xcodeproj"/></BuildActionEntry></BuildActionEntries></BuildAction>
+<TestAction buildConfiguration="Debug"><Testables><TestableReference skipped="NO">
+<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="00A100000000000000000015" BuildableName="MayUITests.xctest" BlueprintName="MayUITests" ReferencedContainer="container:May.xcodeproj"/></TestableReference></Testables></TestAction>
+<LaunchAction buildConfiguration="Debug"/><ArchiveAction buildConfiguration="Release"/>
+</Scheme>
