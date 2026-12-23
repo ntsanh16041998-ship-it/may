@@ -6,6 +6,6 @@
   "workers_dev": true,
   "observability": { "enabled": false }, // không ghi nhật ký
   "vars": { "TRANG": "https://ntsanh16041998-ship-it.github.io" },
-  "durable_objects": { "bindings": [{ "name": "MAY", "class_name": "HenGio" }, { "name": "KHOA", "class_name": "Khoa" }, { "name": "HOP", "class_name": "HopThu" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HenGio", "Khoa"] }, { "tag": "v2", "new_sqlite_classes": ["HopThu"] }]
+  "durable_objects": { "bindings": [{ "name": "MAY", "class_name": "HenGio" }, { "name": "KHOA", "class_name": "Khoa" }, { "name": "HOP", "class_name": "HopThu" }, { "name": "TIENG", "class_name": "ChuyenTieng" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HenGio", "Khoa"] }, { "tag": "v2", "new_sqlite_classes": ["HopThu"] }, { "tag": "v3", "new_sqlite_classes": ["ChuyenTieng"] }]
 }

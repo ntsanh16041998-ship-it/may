@@ -264,13 +264,47 @@ async function ghiMuc(luu, lamLai) {
   setTimeout(() => May.guiSo().then(ve0, () => noi("Đã lưu, Mây sẽ gửi về máy tính khi kết nối được")), 8200);
 }
 const ve0 = () => { if (!$("o").value && !document.querySelector("dialog[open], main :is(input, textarea, select):focus")) return ve(); };
-// Đọc thành chữ: dùng bộ nhận giọng nói của trình duyệt. App cài từ Safari có thể bị iPhone chặn hoặc im lặng không trả chữ, khi đó chỉ anh dùng micro trên bàn phím.
+const DAI_NHAT = 60; // giây
+// Ghi âm rồi để máy tính của anh đọc thành chữ, chính xác hơn bộ nghe của iPhone. dung(true): anh bấm dừng để đọc; dung(): bỏ đoạn đang ghi.
+async function ghiAm(o, hien) {
+  let mic, may, dem, bo = false, dungSom = false; const manh = [], tat = () => { clearInterval(dem); mic?.getTracks().forEach((x) => x.stop()); };
+  const het = (kieu, chu = "") => { tat(); if (dangNghe !== n) return; dangNghe = null; hien(kieu, chu); };
+  const n = dangNghe = { o, dung(doc) { if (doc && may?.state === "recording") return may.stop(); if (doc && !may) { dungSom = true; return; } bo = true; het("xong"); if (may?.state === "recording") may.stop(); } };
+  hien("nghe", "Đang mở micro…");
+  try { mic = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); } catch (e) { return het("xong", e.name === "NotAllowedError" ? "iPhone chưa cho Mây dùng micro. Anh vào Cài đặt, Quyền riêng tư, Micro để bật." : "Không mở được micro, anh thử lại."); }
+  if (bo || dungSom) return het("xong");
+  const kieu = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((x) => MediaRecorder.isTypeSupported(x));
+  try { may = new MediaRecorder(mic, { ...(kieu && { mimeType: kieu }), audioBitsPerSecond: 48000 }); } catch { return het("xong", "Không ghi âm được trên máy này."); }
+  const dau = Date.now(), nhip = () => { const s = Math.floor((Date.now() - dau) / 1000); if (s >= DAI_NHAT) return may.state === "recording" && may.stop(); if (dangNghe === n) hien("nghe", `Đang ghi ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}, bấm lần nữa để dừng`); };
+  may.ondataavailable = (e) => { if (e.data.size) manh.push(e.data); };
+  may.onerror = () => { bo = true; het("xong", "Ghi âm bị ngắt, anh thử lại."); };
+  may.onstop = async () => {
+    tat(); if (bo || dangNghe !== n) return;
+    if (Date.now() - dau < 500 || !manh.length) return het("xong", "Chưa nghe được, anh bấm lại.");
+    hien("doc", "Máy tính đang đọc thành chữ…");
+    try {
+      const chu = (await May.docTieng(new Blob(manh, { type: may.mimeType }), () => bo)).trim(); if (bo || dangNghe !== n) return;
+      if (!chu) return het("xong", "Chưa nghe được, anh bấm lại.");
+      o.value = [o.value.trim(), chu].filter(Boolean).join(" ").slice(0, o.maxLength > 0 ? o.maxLength : undefined);
+      if (o.tagName === "TEXTAREA") { gian(o); ban = true; } else o.scrollLeft = o.scrollWidth;
+      het("xong");
+    } catch (e) { if (bo) return; if (e.tat) mayTat = true; het("xong", e.tat ? e.message + " Anh bấm lại để dùng bộ nghe của iPhone." : e.message); }
+  };
+  may.start(); nhip(); dem = setInterval(nhip, 500);
+}
+// Khi chưa ghép máy tính hoặc máy tính tắt: dùng bộ nhận giọng nói của trình duyệt. App cài từ Safari có thể bị iPhone chặn hoặc im lặng không trả chữ, khi đó chỉ anh dùng micro trên bàn phím.
 const CHO_NHAP = $("o").placeholder;
-let dangNghe = null, hongNghe = 0;
+let dangNghe = null, hongNghe = 0, mayTat = false;
 const NHAC_PHIM = "Anh chạm vào ô nhập, bấm micro trên bàn phím iPhone rồi đọc.";
 // hien(trạng thái, chữ): "nghe" khi bắt đầu, "xong" khi kết thúc, "phim" khi phải dùng bàn phím.
-function nghe(o, hien) {
-  if (dangNghe) { const cu = dangNghe; cu.dung(); if (cu.o === o) return; }
+async function nghe(o, hien) {
+  if (dangNghe) { const cu = dangNghe; cu.dung(true); if (cu.o === o) return; }
+  if (window.MediaRecorder && navigator.mediaDevices?.getUserMedia && window.May?.docTieng && !mayTat) {
+    const n = dangNghe = { o, dung() { if (dangNghe === n) dangNghe = null; } }; // giữ chỗ, để chạm hai lần không mở hai micro
+    const co = await May.hop().catch(() => null); if (dangNghe !== n) return; dangNghe = null;
+    if (co) return ghiAm(o, hien);
+  }
+  mayTat = false; // máy tính tắt thì lượt này dùng bộ nghe của iPhone, lượt sau thử lại máy tính
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR || hongNghe > 1) { o.focus(); return hien("phim", NHAC_PHIM); }
   const dau = o.value.trim(), x = new SR(); let co = false, hen;
@@ -284,7 +318,7 @@ function nghe(o, hien) {
   hien("nghe", "Mây đang nghe…"); try { x.start(); } catch { hongNghe = 2; het("phim", NHAC_PHIM); }
 }
 function nutDoc(o) {
-  const chi = h("p", { className: "phu", role: "status" }), b = h("button", { type: "button", className: "nut", onclick: () => nghe(o, (k, chu) => { chi.textContent = chu; b.textContent = k === "nghe" ? "Dừng đọc" : "Đọc để ghi"; b.classList.toggle("do", k === "nghe"); }) }, "Đọc để ghi");
+  const chi = h("p", { className: "phu", role: "status" }), b = h("button", { type: "button", className: "nut", onclick: () => nghe(o, (k, chu) => { chi.textContent = chu; b.textContent = k === "nghe" ? "Dừng đọc" : k === "doc" ? "Bỏ đoạn này" : "Đọc để ghi"; b.classList.toggle("do", k === "nghe"); }) }, "Đọc để ghi");
   return h("div", { style: "margin-top:8px" }, b, chi);
 }
 function moGhi(v, xong = false, nhap = null) {
@@ -420,7 +454,7 @@ async function ve() {
 }
 async function doi(k) { tab = k; muc = ""; tim = ""; tuan = 0; chonNgay = ""; await ve(); scrollTo(0, 0); }
 // Nút ghi âm ở mọi tab: đọc xong chữ nằm trong ô nhập để anh xem lại rồi mới gửi.
-$("mic").addEventListener("click", () => nghe($("o"), (k, chu) => { const m = $("mic"), dang = k === "nghe"; m.classList.toggle("nghe", dang); m.setAttribute("aria-pressed", String(dang)); m.setAttribute("aria-label", dang ? "Dừng ghi âm" : "Ghi âm để nhập"); $("o").placeholder = dang ? "Mây đang nghe…" : CHO_NHAP; if (chu && !dang) noi(chu, null, true); }));
+$("mic").addEventListener("click", () => nghe($("o"), (k, chu) => { const m = $("mic"), dang = k === "nghe"; m.classList.toggle("doc", k === "doc"); m.classList.toggle("nghe", dang); m.setAttribute("aria-pressed", String(dang)); m.setAttribute("aria-label", dang ? "Dừng ghi âm" : "Ghi âm để nhập"); $("o").placeholder = dang || k === "doc" ? chu : CHO_NHAP; if (chu && !dang && k !== "doc") noi(chu, null, true); }));
 $("nhap").addEventListener("submit", lam(async () => {
   if (dangNghe?.o === $("o")) dangNghe.dung();
   const o = $("o"), chu = o.value.trim(); if (!chu) return;

@@ -32,6 +32,24 @@
     let c = ""; for (const x of [iv, b]) for (let i = 0; i < x.length; i += 8192) c += String.fromCharCode(...x.subarray(i, i + 8192));
     await goi("/hop/gui-ve", { the: hex(await rieng(k, "may-the")), goi: btoa(c) }); return ds.length;
   }
+  // Đọc thành chữ bằng máy tính của anh: tiếng nói mã hóa tại đây, máy tính trả chữ cũng đã mã hóa. Mỗi lượt một mã, gắn vào bản mã để không lẫn lượt.
+  const cho = (ms) => new Promise((o) => setTimeout(o, ms)), b64 = (...ds) => { let c = ""; for (const x of ds) for (let i = 0; i < x.length; i += 8192) c += String.fromCharCode(...x.subarray(i, i + 8192)); return btoa(c); };
+  async function docTieng(blob, bo = () => false) {
+    const c = await May.ngan("hop"), am = new Uint8Array(await blob.arrayBuffer()); if (!c?.ma) throw new Error("Chưa ghép với máy tính");
+    if (am.length > 1000000) throw new Error("Đoạn ghi âm quá dài, anh nói ngắn hơn.");
+    const k = await khoaTuMa(c.ma), the = hex(await rieng(k, "may-the")), ma = hex(crypto.getRandomValues(new Uint8Array(16))), iv = crypto.getRandomValues(new Uint8Array(12)), kh = await crypto.subtle.importKey("raw", await rieng(k, "may-khoa"), "AES-GCM", false, ["encrypt", "decrypt"]);
+    await goi("/hop/gui-am", { the, ma, goi: b64(iv, new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ma8("may-am-1:" + ma) }, kh, am))) });
+    const dau = Date.now();
+    while (Date.now() - dau < 45000 && !bo()) {
+      await cho(600); const r = await goi("/hop/lay-chu", { the, ma });
+      if (r.goi) {
+        const b = Uint8Array.from(atob(r.goi), (x) => x.charCodeAt(0)), o = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: ma8("may-chu-1:" + ma) }, kh, b.slice(12))));
+        if (o.loi) throw new Error(o.loi); return String(o.chu ?? "");
+      }
+      if (Date.now() - dau > 8000 && (r.may === null || r.may > 20000)) throw Object.assign(new Error("Máy tính của anh chưa mở Mây nên chưa đọc được."), { tat: true });
+    }
+    if (bo()) return ""; throw Object.assign(new Error("Máy tính đọc quá lâu."), { tat: true });
+  }
   const nhanVe = async (o) => { if (Array.isArray(o.danh_muc)) await May.ngan("danh_muc", o.danh_muc.filter((x) => Array.isArray(x) && x.every((y) => typeof y === "string"))); return May.goi("nhan-hop", o); };
   // Mã ghép để riêng, không nằm trong tệp sao lưu.
   let dang;
@@ -40,7 +58,7 @@
     const moi = await nhanVe(await nhan(c.ma, c.may)); await May.ngan("hop", { ...c, luc: Date.now() }); await guiSo(c.ma).catch(() => 0); return moi;
   })().finally(() => { dang = undefined; }));
   Object.assign(May, {
-    nhanHop, hop: async () => { const c = await May.ngan("hop"); return c?.ma ? { luc: c.luc } : null; },
+    nhanHop, docTieng, hop: async () => { const c = await May.ngan("hop"); return c?.ma ? { luc: c.luc } : null; },
     ghepHop: async (ma) => { const may = localStorage.getItem("nhac:ma") || undefined, o = await nhan(ma, may); await May.ngan("hop", { ma, may, luc: Date.now() }); return nhanVe(o); },
     danhMuc: async () => (await May.ngan("hop"))?.ma ? (await May.ngan("danh_muc")) ?? [] : null,
     guiSo: async () => { const c = await May.ngan("hop"); return c?.ma ? guiSo(c.ma) : 0; },
