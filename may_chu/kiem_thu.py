@@ -67,5 +67,7 @@ kiem("hộp: lấy đúng gói đã gửi", goi("/hop/lay", {"the": the, "ma": m
 kiem("hộp: gói lớn, có việc mới thì đánh thức điện thoại", goi("/hop/gui", {"the": the, "goi": g2, "bao": True}, "")[1] == {"ok": True, "bao": 201} and len(den("/h")) == 1 and den("/h")[0][3] == b"" and goi("/hop/lay", {"the": the})[1] == {"goi": g2})
 kiem("hộp: không có việc mới thì không đánh thức", goi("/hop/gui", {"the": the, "goi": g1, "bao": False}, "")[1]["bao"] == 0 and len(den("/h")) == 1)
 kiem("hộp: gói sai dạng bị từ chối", [goi("/hop/gui", {"the": the, "goi": x}, "")[0] for x in ("<script>", "", 5, "A" * 149000)] == [400] * 4)
-kiem("hộp: xóa thì hết", goi("/hop/xoa", {"the": the})[0] == 200 and goi("/hop/lay", {"the": the})[1] == {"goi": None})
+kiem("chiều về: iPhone gửi, máy tính lấy, không lẫn với chiều đi", goi("/hop/gui-ve", {"the": the, "goi": g2})[1] == {"ok": True, "bao": 0} and goi("/hop/lay-ve", {"the": the}, "")[1] == {"goi": g2} and goi("/hop/lay", {"the": the})[1] == {"goi": g1})
+kiem("chiều về: thẻ sai, trang lạ bị từ chối", goi("/hop/gui-ve", {"the": the, "goi": g1}, "https://la.example")[0] == 403 and goi("/hop/gui-ve", {"the": m("0"), "goi": g1})[0] == 403 and goi("/hop/lay-ve", {"the": m("0")}, "")[0] == 403)
+kiem("hộp: xóa thì hết", goi("/hop/xoa", {"the": the})[0] == 200 and goi("/hop/lay", {"the": the})[1] == {"goi": None} and goi("/hop/lay-ve", {"the": the}, "")[1] == {"goi": None})
 print(f"{dat[0]}/{dat[1]} đạt"); raise SystemExit(dat[0] != dat[1])

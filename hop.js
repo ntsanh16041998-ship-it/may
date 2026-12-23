@@ -24,15 +24,26 @@
     const b = Uint8Array.from(atob(g), (c) => c.charCodeAt(0)), kh = await crypto.subtle.importKey("raw", await rieng(k, "may-khoa"), "AES-GCM", false, ["decrypt"]);
     try { return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12), additionalData: ma8("may-1") }, kh, b.slice(12)))); } catch { throw new Error("Không giải mã được việc từ máy tính"); }
   }
+  // Chiều về: lịch sử công việc anh lưu, mã hóa tại đây rồi gửi cho máy tính ghi vào Excel. Gửi lại đến khi máy tính báo đã ghi.
+  async function guiSo(ma) {
+    const so = await May.goi("so/cho"); if (!so.length) return 0;
+    const k = await khoaTuMa(ma), iv = crypto.getRandomValues(new Uint8Array(12)), kh = await crypto.subtle.importKey("raw", await rieng(k, "may-khoa"), "AES-GCM", false, ["encrypt"]);
+    let ds = so, b; do { b = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ma8("may-ve-1") }, kh, ma8(JSON.stringify({ so: ds })))); if (b.length < 100000) break; ds = ds.slice(0, ds.length >> 1); iv.set(crypto.getRandomValues(new Uint8Array(12))); } while (ds.length);
+    let c = ""; for (const x of [iv, b]) for (let i = 0; i < x.length; i += 8192) c += String.fromCharCode(...x.subarray(i, i + 8192));
+    await goi("/hop/gui-ve", { the: hex(await rieng(k, "may-the")), goi: btoa(c) }); return ds.length;
+  }
+  const nhanVe = async (o) => { if (Array.isArray(o.danh_muc)) await May.ngan("danh_muc", o.danh_muc.filter((x) => Array.isArray(x) && x.every((y) => typeof y === "string"))); return May.goi("nhan-hop", o); };
   // Mã ghép để riêng, không nằm trong tệp sao lưu.
   let dang;
   const nhanHop = () => (dang ??= (async () => {
     const c = await May.ngan("hop"); if (!c?.ma) return null;
-    const moi = await May.goi("nhan-hop", await nhan(c.ma, c.may)); await May.ngan("hop", { ...c, luc: Date.now() }); return moi;
+    const moi = await nhanVe(await nhan(c.ma, c.may)); await May.ngan("hop", { ...c, luc: Date.now() }); await guiSo(c.ma).catch(() => 0); return moi;
   })().finally(() => { dang = undefined; }));
   Object.assign(May, {
     nhanHop, hop: async () => { const c = await May.ngan("hop"); return c?.ma ? { luc: c.luc } : null; },
-    ghepHop: async (ma) => { const may = localStorage.getItem("nhac:ma") || undefined, o = await nhan(ma, may); await May.ngan("hop", { ma, may, luc: Date.now() }); return May.goi("nhan-hop", o); },
+    ghepHop: async (ma) => { const may = localStorage.getItem("nhac:ma") || undefined, o = await nhan(ma, may); await May.ngan("hop", { ma, may, luc: Date.now() }); return nhanVe(o); },
+    danhMuc: async () => (await May.ngan("hop"))?.ma ? (await May.ngan("danh_muc")) ?? [] : null,
+    guiSo: async () => { const c = await May.ngan("hop"); return c?.ma ? guiSo(c.ma) : 0; },
     // Bật nhắc sau khi ghép thì báo lại mã của điện thoại, để máy chủ biết đánh thức máy nào.
     noiNhac: async () => { const c = await May.ngan("hop"), may = localStorage.getItem("nhac:ma"); if (c?.ma && may && c.may !== may) { await May.ngan("hop", { ...c, may }); await nhanHop(); } },
     ngatHop: async () => { const c = await May.ngan("hop"); if (c?.ma) await goi("/hop/xoa", { the: hex(await rieng(await khoaTuMa(c.ma), "may-the")) }); await May.ngan("hop", {}); },
