@@ -2,7 +2,7 @@
 // Nhắc khi Mây đang đóng, cho bản cài từ Safari. Chỉ gửi giờ cần nhắc và địa chỉ nhận thông báo, không gửi nội dung.
 // Cùng cách gọi với phần nhắc của app iPhone (cau.js), để giao diện dùng chung.
 window.MayNhac = (() => {
-  const CHU = "", L = localStorage, NGAY = 30;
+  const CHU = "https://may-nhac.ntsanh16041998.workers.dev", L = localStorage, NGAY = 30;
   if (!CHU.startsWith("http") || !("PushManager" in window) || !("Notification" in window) || !("serviceWorker" in navigator)) return undefined;
   const ma = () => { let m = L.getItem("nhac:ma"); if (!m) L.setItem("nhac:ma", (m = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join(""))); return m; };
   async function goi(d, o) {

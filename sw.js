@@ -1,6 +1,6 @@
 "use strict";
 // Giữ toàn bộ ứng dụng trong máy để mở được khi không có mạng. __BAN__ và __TEP__ do dong_goi_pwa.py điền.
-const KHO = "may-778f8ad46f31", TEP = ["./", "ung_dung.js", "phan_tich.js", "kho.js", "nhac.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const KHO = "may-dbc3dd07118d", TEP = ["./", "ung_dung.js", "phan_tich.js", "kho.js", "nhac.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(KHO).then((c) => c.addAll(TEP.map((t) => new Request(t, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("may-") && x !== KHO).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 // Đến giờ nhắc: máy chủ chỉ đánh thức, nội dung đọc từ dữ liệu trong máy.
