@@ -38,9 +38,15 @@ final class ManHinh: UIViewController {
         web.scrollView.backgroundColor = nen
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.allowsLinkPreview = false
+        if #available(iOS 26.0, *) { web.scrollView.topEdgeEffect.isHidden = true; web.scrollView.bottomEdgeEffect.isHidden = true } // không làm mờ chữ sát mép
         view.addSubview(web)
 
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-soDo") { // hiện số đo khung nhìn để soi lỗi bàn phím trên máy mô phỏng
+            Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+                Task { @MainActor in self.web.evaluateJavaScript("noi(['ih',innerHeight,'ch',document.documentElement.clientHeight,'vh',Math.round(vv.height),'ot',Math.round(vv.offsetTop),'pt',Math.round(vv.pageTop),'sy',Math.round(scrollY),'kb',document.documentElement.style.getPropertyValue('--kb'),'day',Math.round(document.querySelector('#duoi').getBoundingClientRect().bottom)].join(' '))") }
+            }
+        }
         // Chỉ dùng khi thử: giả lập iPhone làm mất dữ liệu của phần giao diện.
         if ProcessInfo.processInfo.arguments.contains("-xoaDuLieuWeb") {
             WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) { self.web.load(URLRequest(url: self.trang)) }

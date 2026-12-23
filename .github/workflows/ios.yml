@@ -26,10 +26,15 @@ jobs:
           M=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];r=[(k,x['udid'],x['name']) for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')];k=r[-1][0];x=[y for y in r if y[0]==k][0];print(x[1]);print(x,file=sys.stderr)")
           xcrun simctl boot $M; xcrun simctl bootstatus $M
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-          xcodebuild -project May.xcodeproj -scheme May -destination "id=$M" -derivedDataPath dd -resultBundlePath kq.xcresult test -quiet 2>&1 | tee thu.log
-      - name: Lấy ảnh chụp
-        if: always()
-        run: xcrun xcresulttool export attachments --path kq.xcresult --output-path anh || true
+          xcodebuild -project May.xcodeproj -scheme May -destination "id=$M" -derivedDataPath dd build-for-testing -quiet
+          loi=0
+          for t in testBanPhim testDungNhuThat; do
+            xcrun simctl uninstall $M io.github.ntsanh16041998.may || true
+            xcodebuild -project May.xcodeproj -scheme May -destination "id=$M" -derivedDataPath dd -resultBundlePath $t.xcresult -only-testing:MayUITests/MayUITests/$t test-without-building 2>&1 | grep -E "error:|XCTAssert|Test Case|passed|failed" | tee -a thu.log || true
+            grep -q "Test Case.*$t.*passed" thu.log || loi=1
+            xcrun xcresulttool export attachments --path $t.xcresult --output-path anh/$t || true
+          done
+          find anh -name "*.mp4" -delete; exit $loi
       - name: Đưa kết quả sang nhánh ban-dung
         if: always()
         run: |

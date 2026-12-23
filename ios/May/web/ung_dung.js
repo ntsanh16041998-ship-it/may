@@ -287,9 +287,13 @@ $("nhap").addEventListener("submit", lam(async () => {
 }));
 // Khi bàn phím điện thoại mở: nâng ô nhập và hộp thoại lên trên bàn phím, ẩn thanh điều hướng cho rộng chỗ.
 const vv = window.visualViewport;
+let keo = false;
 function khung() {
-  if (vv.scale > 1.01) return; const mo = innerHeight - vv.height > 120, r = document.documentElement;
-  r.classList.toggle("go", mo); r.style.setProperty("--kb", (mo ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0) + "px"); r.style.setProperty("--vh", mo ? vv.height + "px" : "100dvh");
+  // iPhone co cả innerHeight theo bàn phím, nên phải lấy chiều cao trang từ clientHeight.
+  if (vv.scale > 1.01) return; const r = document.documentElement, cao = r.clientHeight, mo = cao - vv.height > 120;
+  r.classList.toggle("go", mo); r.style.setProperty("--kb", (mo ? Math.max(0, cao - vv.height - vv.offsetTop) : 0) + "px"); r.style.setProperty("--vh", mo ? vv.height + "px" : "100dvh");
+  // iPhone đẩy cả trang lên trước khi ô nhập kịp nâng: kéo trang về chỗ cũ, ô nhập đã nằm trên bàn phím.
+  if (mo && vv.offsetTop > 1 && !keo) { keo = true; setTimeout(() => { scrollTo(scrollX, scrollY); setTimeout(() => { keo = false; }, 400); }, 60); }
 }
 if (vv) { vv.addEventListener("resize", khung); vv.addEventListener("scroll", khung); khung(); }
 // Tự làm mới khi anh không đang gõ dở hay mở hộp thoại.

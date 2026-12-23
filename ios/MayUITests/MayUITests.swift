@@ -3,7 +3,7 @@ import XCTest
 // Chạy app thật trên iPhone mô phỏng bằng dữ liệu giả, theo đúng thao tác tay.
 final class MayUITests: XCTestCase {
     let app = XCUIApplication(), nha = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = false; app.terminate() }
 
     func anh(_ ten: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = ten; a.lifetime = .keepAlways; add(a)
@@ -13,7 +13,7 @@ final class MayUITests: XCTestCase {
         if !q.waitForExistence(timeout: cho) { anh("loi_\(dong)"); XCTFail("Không thấy: \(chu)", line: dong) }
     }
     func bam(_ ten: String, _ dong: UInt = #line) {
-        let b = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", ten)).firstMatch
+        let b = app.webViews.buttons.matching(NSPredicate(format: "label == %@", ten)).firstMatch
         if !b.waitForExistence(timeout: 15) { anh("loi_\(dong)"); XCTFail("Không có nút: \(ten)", line: dong) }
         b.tap()
     }
@@ -24,6 +24,17 @@ final class MayUITests: XCTestCase {
     func nhap(_ chu: String) {
         let o = app.webViews.textFields["Nhập nhanh cho Mây"]
         XCTAssertTrue(o.waitForExistence(timeout: 15)); o.tap(); o.typeText(chu)
+    }
+
+    func testBanPhim() throws {
+        app.launchArguments = ["-soDo"]; app.launch()
+        let ten = app.webViews.textFields["Tên người khác hay gọi anh"].firstMatch
+        if ten.waitForExistence(timeout: 40) { ten.tap(); ten.typeText("Thử"); bam("Bắt đầu"); dongYHeThong(["Allow", "Cho phép"]) }
+        co("anh Thử")
+        for i in 1...9 { nhap("việc giả số \(i)"); if i == 1 { sleep(2); anh("20_so_do_trang_ngan") }; bam("Gửi"); co("Mây đã thêm việc") }
+        bam("Hôm nay"); sleep(2); anh("21_so_do_khong_phim")
+        nhap("x"); sleep(2); anh("22_so_do_trang_dai")
+        app.webViews.firstMatch.swipeUp(); sleep(2); anh("23_so_do_cuon")
     }
 
     func testDungNhuThat() throws {
