@@ -273,7 +273,14 @@
     return [...(s.ch.ten ? [{ id: "tong-ket", luc: s.ch.gio_tong_ket || "17:00", ten: "Tổng kết ngày", chu: "Mở Mây để chốt việc hôm nay" }] : []), ...r].slice(0, 60);
   }
 
-  if (typeof module !== "undefined") { module.exports = { Kho, trong, docSaoLuu, taoIcs, lichNhac, LoiNhap }; return; }
+  // Khi bị đánh thức đúng giờ: những lời nhắc rơi vào phút này; nếu tin tới trễ thì lấy trong một giờ vừa qua.
+  function denGio(s, nay = new Date()) {
+    const n = iso(nay).slice(0, 16), tu = (phut) => { const d = new Date(nay); d.setMinutes(d.getMinutes() - phut - 1); return d; };
+    const loc = (phut) => { const d = tu(phut), dau = iso(d).slice(0, 16); return lichNhac(s, d).map((x) => (x.luc.length > 5 ? x : { ...x, luc: n.slice(0, 11) + x.luc })).filter((x) => x.luc > dau && x.luc <= n); };
+    const gan = loc(1); return gan.length ? gan : loc(60);
+  }
+
+  if (typeof module !== "undefined") { module.exports = { Kho, trong, docSaoLuu, taoIcs, lichNhac, denGio, LoiNhap }; return; }
 
   // ---------- IndexedDB ----------
   let moDb;
@@ -292,21 +299,22 @@
     if (c) { const s = docSaoLuu(c); await ghi(() => ({ s })); }
   })().catch((e) => { dau = null; throw e; }));
   // Lần lượt từng lần một, để bản ghi sau không bị bản ghi trước đè lên.
-  let hang = Promise.resolve();
-  const baoApp = (s, doi) => (hang = hang.then(async () => { if (doi) await MayApp.giu(JSON.stringify({ ung_dung: "may", ban: BAN, du_lieu: s })); await MayApp.nhac(lichNhac(s)); }).catch((e) => dispatchEvent(new CustomEvent("may-loi", { detail: String(e?.message || e) }))));
+  const NHAC = window.MayApp ?? window.MayNhac; let hang = Promise.resolve();
+  const baoApp = (s, doi) => (hang = hang.then(async () => { if (doi && window.MayApp) await MayApp.giu(JSON.stringify({ ung_dung: "may", ban: BAN, du_lieu: s })); await NHAC.nhac(lichNhac(s)); }).catch((e) => dispatchEvent(new CustomEvent("may-loi", { detail: String(e?.message || e) }))));
   async function giaoDich(f) { await sanSang(); return ghi(f); }
   async function ghi(f) {
     const d = await db();
     return new Promise((ok, loi) => {
       const t = d.transaction("kho", "readwrite"), k = t.objectStore("kho"), r = k.get("chinh"); let kq, sai, moi;
       r.onsuccess = () => { try { const truoc = r.result, s = truoc ? structuredClone(truoc) : trong(); const x = f(s, truoc); kq = structuredClone(x.tra) ?? { ok: true }; if (JSON.stringify(x.s) !== JSON.stringify(truoc)) k.put((moi = x.s), "chinh"); } catch (e) { sai = e; t.abort(); } };
-      t.oncomplete = () => { if (moi && window.MayApp) baoApp(moi, true); ok(kq); };
+      t.oncomplete = () => { if (moi && NHAC) baoApp(moi, true); ok(kq); };
       t.onabort = () => loi(sai ?? new Error(t.error?.name === "QuotaExceededError" ? "Điện thoại hết chỗ lưu, việc vừa rồi chưa được ghi" : "Chưa ghi được, anh thử lại"));
     });
   }
   window.May = {
     goi: (duong, o = {}) => giaoDich((s) => ({ tra: new Kho(s).goi(duong, o), s })),
     khoiPhuc: (chu) => { const moi = docSaoLuu(chu); return giaoDich(() => ({ s: moi })); }, docSaoLuu, taoIcs, lichNhac,
-    datLaiNhac: () => giaoDich((s) => ({ tra: s, s })).then((s) => baoApp(s, false)),
+    datLaiNhac: () => giaoDich((s) => ({ tra: s, s })).then((s) => { baoApp(s, false); return hang; }),
+    denGio: () => giaoDich((s) => ({ tra: denGio(s), s })),
   };
 })();

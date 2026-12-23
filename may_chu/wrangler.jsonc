@@ -1,0 +1,11 @@
+{
+  // Máy chủ nhắc giờ của Mây, chạy ở gói miễn phí của Cloudflare.
+  "name": "may-nhac",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": false }, // không ghi nhật ký
+  "vars": { "TRANG": "https://ntsanh16041998-ship-it.github.io" },
+  "durable_objects": { "bindings": [{ "name": "MAY", "class_name": "HenGio" }, { "name": "KHOA", "class_name": "Khoa" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HenGio", "Khoa"] }]
+}

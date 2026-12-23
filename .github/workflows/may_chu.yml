@@ -1,0 +1,27 @@
+name: Máy chủ nhắc giờ
+on:
+  push:
+    branches: [main]
+    paths: ["may_chu/**", ".github/workflows/may_chu.yml"]
+permissions:
+  contents: write # chỉ để đẩy nhật ký thử sang nhánh ket-qua-may-chu
+jobs:
+  thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: may_chu } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && pip install cryptography
+      - name: Chạy thử với dịch vụ thông báo giả
+        run: |
+          set -o pipefail
+          npx wrangler dev --port 8787 --var NOI_THU:http://127.0.0.1:9000 > may_chu.log 2>&1 &
+          python3 kiem_thu.py 2>&1 | tee thu.log
+      - if: always()
+        run: |
+          mkdir kq && cp *.log kq/ && cd kq && git init -q -b ket-qua-may-chu && git add -A
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Kết quả thử ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ket-qua-may-chu
