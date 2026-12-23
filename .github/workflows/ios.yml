@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write # chỉ để đẩy kết quả dựng sang nhánh ban-dung
+concurrency: { group: ios, cancel-in-progress: true }
 jobs:
   dung:
     if: github.repository == 'ntsanh16041998-ship-it/may'
