@@ -4,7 +4,7 @@
 (() => {
   const PT = typeof module !== "undefined" ? require("./phan_tich.js") : window.MayPT;
   const { nfc, cauHoi, timHan, timTien, linhVuc, duAn, tieuDe, phanTich, giongNhau, ngayCua, cong } = PT;
-  const BAN = "0.8.0", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
+  const BAN = "0.8.1", GIU = 8000; // GIU: thời gian còn hoàn tác được, chưa gửi dòng lịch sử đi
   const TT = { moi: "Mới tiếp nhận", cho_xac_nhan: "Chờ xác nhận", da_len_ke_hoach: "Đã lên kế hoạch", dang_lam: "Đang thực hiện", cho_nguoi_khac: "Chờ người khác", tam_hoan: "Tạm hoãn", hoan_thanh: "Hoàn thành", da_huy: "Đã hủy" };
   const LV = { cong_ty: "Công ty", du_an: "Dự án", gia_dinh: "Gia đình", ca_nhan: "Cá nhân", tai_chinh: "Tài chính", suc_khoe: "Sức khỏe", quan_he: "Quan hệ", hoc_tap: "Học tập", y_tuong: "Ý tưởng" };
   const VAI = ["", "sep", "dong_nghiep", "gia_dinh", "khac"], TIEN = ["du_kien", "cho_xac_nhan", "da_phat_sinh", "da_xac_nhan"];
@@ -18,6 +18,24 @@
   const kd = (x) => String(x ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, " ").trim();
   const TU_CHUNG = new Set("co gi nao la cua cho toi anh chi may cac nhung da dang chua khong duoc va voi trong ngay hom nay viec cong du an ho so den toi dau roi the thi con ra sao bao nhieu ai khi khu kcn kdc tdc duong hang muc".split(" "));
   const tuRieng = (x) => [...new Set(kd(x).split(" ").filter((t) => t && !TU_CHUNG.has(t) && (t.length > 1 || /\d/.test(t))))];
+  const TEN_TAT = [["my phuoc tan van", "mptv"], ["khu dan cu", "kdc"], ["khu tai dinh cu|tai dinh cu|khu tdc", "tdc"], ["khu do thi", "kdt"], ["khu cong nghiep", "kcn"], ["an sinh xa hoi", "asxh"], ["nha o xa hoi", "noxh"], ["duong sat", "duongsat"],
+    ["(?:quoc lo|ql) ?(\\d+)", "ql$1"], ["(?:vanh dai|vd) ?(\\d)", "vd$1"], ["(?:dt|tinh lo) ?(\\d{3})", "dt$1"], ["ap (\\d+[a-z]?)", "ap$1"], ["my phuoc (\\d)", "mp$1"], ["(\\d+) ha", "$1ha"], ["tp hcm|tphcm|tp ho chi minh|ho chi minh", "hcm"], ["thu dau mot", "tdm"], ["chanh phu hoa", "cph"]].map(([a, b]) => [new RegExp(`\\b(?:${a})\\b`, "g"), b]);
+  const LOAI_DA = new Set(["kdc", "tdc", "kdt", "kcn", "asxh", "noxh", "bot", "duong"]), CHUNG_TEN = new Set([...TU_CHUNG, "dan", "cu", "vi", "tai", "lan", "moi", "nhat", "so", "nghiep"]);
+  const tenDA = (x) => {
+    const g = String(x ?? "").replace(/\(.*?\)/g, " "); let c = kd(g.trim() ? g : x); for (const [a, b] of TEN_TAT) c = c.replace(a, b);
+    const w = [...new Set(c.split(" "))]; return { c, w: w.filter((y) => y && !LOAI_DA.has(y) && !CHUNG_TEN.has(y) && (y.length > 1 || /\d/.test(y))), l: w.filter((y) => LOAI_DA.has(y)) };
+  };
+  const chonDuAn = (cau, ds) => {
+    const q = tenDA(cau), chu = new Set(q.c.split(" ")); let r = [];
+    for (const t of ds) {
+      const { c, w, l } = tenDA(t), k = w.filter((y) => chu.has(y)), so = w.filter((y) => /\d/.test(y)), manh = so.filter((y) => /[a-z]/.test(y)), ha = kd(t).replace(/ ha/g, "ha").match(/\b\d+ha\b/g), hc = q.c.match(/\b\d+ha\b/g); if (/cong tac trinh duyet/.test(c) || (ha && hc && !ha.some((y) => hc.includes(y)))) continue;
+      if (w.length && !so.length && new RegExp(`\\b${w.join(" ")} \\d{1,2}[a-z]?\\b`).test(q.c)) continue; // "Thạnh Đức 2" không phải "Thạnh Đức"
+      if (k.length > 1 && k.length < w.length && !new RegExp(`\\b${k.join("\\b.*\\b")}\\b`).test(q.c)) continue; // "Hiệp Vĩnh" không phải "Vĩnh Hiệp"
+      if (!w.length ? c && ` ${q.c} `.includes(` ${c} `) : k.length && so.every((y) => chu.has(y)) && (k.length === w.length || k.length > 1 || manh.length) && (manh.length || k.length * 3 >= w.length)) r.push([k.length || 1, l, t]);
+    }
+    const cao = Math.max(0, ...r.map((x) => x[0])); r = r.filter((x) => x[0] === cao); const cung = r.filter((x) => x[1].some((y) => q.l.includes(y))); return (cung.length ? cung : r).map((x) => x[2]);
+  };
+  const khacNhau = (ds) => new Set(ds.map((t) => { const { w, l } = tenDA(t); return [...w].sort().join() + "|" + [...l].sort().join(); })).size > 1;
   const dong = (v) => v.trang_thai === "hoan_thanh" || v.trang_thai === "da_huy";
 
   // Tên lịch bỏ phần ngày giờ, vì ngày giờ đã hiện riêng. Cùng quy tắc với ten_lich trong may_core.py.
@@ -177,11 +195,10 @@
       const loai = cauHoi(cau, this.nay)[0]; if (["so", "ngay", "cho", "sep", "mua"].includes(loai) || /^(?:tìm|tra) /iu.test(cau)) return { hoi: false };
       const tra = this.traViec(cau, excel); return tra ? { hoi: true, tra } : { hoi: !loai || loai === "khac" };
     }
-    // Tên dự án được nhắc trong câu: dự án khớp nhiều chữ riêng nhất.
+    // Các dự án khớp câu hỏi nhất. Mã có số ("Ấp 3A", "QL13") phải đúng hẳn; câu nêu loại (KDC, TĐC, KCN...) thì lấy tên cùng loại. Cùng cách với chon_du_an trong 04_may_core/tra_kho.py.
     duAnTrong(cau, excel) {
-      const t = ` ${kd(cau)} `, ten = new Map(); for (const x of [...excel.map((x) => x[1]), ...(this.s.so ?? []).map((x) => x.du_an), ...this.s.viec.map((x) => x.du_an)]) if (x) ten.set(kd(x), tuRieng(x));
-      const diem = [...ten].map(([k, ds]) => [k, ds.filter((w) => t.includes(` ${w} `)), ds.length]).filter(([, khop, dai]) => khop.some((w) => /[a-z]/.test(w)) && khop.length * 3 >= dai), cao = Math.max(0, ...diem.map((x) => x[1].length));
-      return diem.filter((x) => x[1].length === cao).map((x) => x[0]);
+      const ds = new Map(); for (const x of [...excel.map((x) => x[1]), ...(this.s.so ?? []).map((x) => x.du_an), ...this.s.viec.map((x) => x.du_an)]) if (x) ds.set(kd(x), x);
+      return chonDuAn(cau, [...ds.values()]).map(kd);
     }
     thuocDuAn(duAn, ten, chu = "") {
       const c = kd(ten), n = ` ${kd(chu)} `;
@@ -199,6 +216,8 @@
       bo("dự án|kcn|kdc|tđc|khu|tôi|anh|chị|em|mình|mây|cho|của|có|những|các|nào|gì|mấy|bao nhiêu|cái|cần|phải|còn|đang|đã|là|không|chưa|hả|vậy|thế|ạ|nhỉ|ai|với|về|thì|cuộc|buổi|trong|ở|bên|hết|tất cả|liệt kê|biết|xem|nữa|và|được|bị|này|rồi|hiện|nay|giờ");
       if (t.trim()) return null; // còn chữ chưa hiểu thì để AI trả lời, không đoán
       if (tinh && (lich || giao || nguoi.length || tre || tuan || homNay || mai)) return null;
+      const tenDu = [...new Set([...excel.map((x) => x[1]), ...(this.s.so ?? []).map((x) => x.du_an), ...mo.map((v) => v.du_an)].filter((x) => x && duAn.includes(kd(x))))].filter((x, i, a) => a.findIndex((y) => kd(y) === kd(x)) === i);
+      if (khacNhau(tenDu)) return { tra_loi: "Mây thấy nhiều dự án có tên gần giống nhau:\n" + tenDu.slice(0, 8).map((x) => "- " + x).join("\n") + "\nAnh hỏi lại kèm tên đầy đủ để Mây tra đúng dự án.", viec: [] };
       const kem = (v) => (v.han ? (v.qua_han ? `quá hạn từ ${nd(v.han)}` : `hạn ${nd(v.han)}${v.han.length > 10 ? " " + v.han.slice(11, 16) : ""}`) : "chưa có hạn"), ke = (ds) => ds.slice(0, 8).map((v) => `- ${v.tieu_de}: ${kem(v)}`).join("\n") + (ds.length > 8 ? `\n- và ${ds.length - 8} việc khác` : ""), tra = (dau, ds, them = "") => ({ tra_loi: dau + (ds.length ? ":\n" + ke(ds) : ".") + them, viec: ds.slice(0, 8) });
       if (lich && !viec && !giao && !nguoi.length && (tuan || mai || homNay)) {
         const [a, b, ten] = tuan ? [hn, cuoi, "Từ hôm nay đến Chủ nhật"] : mai ? [ngayMai, ngayMai, "Ngày mai"] : [hn, hn, "Hôm nay"], hop = /họp/iu.test(cau), ds = this.s.su_kien.filter((x) => x.bat_dau.slice(0, 10) >= a && x.bat_dau.slice(0, 10) <= b && (!hop || /họp/iu.test(x.tieu_de)) && (!duAn.length || this.thuocDuAn(duAn, "", x.tieu_de))).sort((x, y) => (x.bat_dau < y.bat_dau ? -1 : 1));
@@ -207,7 +226,7 @@
       if (tinh) { // tình hình dự án: các dòng mới nhất đúng như đã ghi, không để AI chọn vì AI hay sót dòng quan trọng
         const nk = excel.filter((x) => this.thuocDuAn(duAn, x[1])), chuaGhi = [...(this.s.so ?? [])].reverse().filter((x) => x.tt !== "xong" && this.thuocDuAn(duAn, x.du_an)), v = mo.filter((x) => this.thuocDuAn(duAn, x.du_an, x.tieu_de + " " + x.mo_ta));
         const dg = [...chuaGhi.map((x) => [x.ngay, 0, x.ten_muc, x.noi_dung, null]), ...nk].sort((a, b) => ((a[0] ?? "") < (b[0] ?? "") ? 1 : (a[0] ?? "") > (b[0] ?? "") ? -1 : 0)).slice(0, 6); if (!dg.length && !v.length) return null;
-        return { tra_loi: (dg.length ? "Mới nhất trong nhật ký dự án:\n" + dg.map((x) => `- ${x[0] ? nd(x[0]) + ", " : ""}${x[2] ? x[2] + ": " : ""}${x[3]} (${x[4] === null ? "chưa vào Excel" : x[4] ? "xong" : "chưa xong"})`).join("\n") : "Nhật ký dự án chưa có dòng nào trong Mây.") + (v.length ? `\nViệc đang mở (${v.length}):\n${ke(v)}` : "\nKhông có việc đang mở."), viec: v.slice(0, 8) };
+        return { tra_loi: (dg.length ? `Mới nhất trong nhật ký dự án ${tenDu[0] ?? ""}:\n` + dg.map((x) => `- ${x[0] ? nd(x[0]) + ", " : ""}${x[2] ? x[2] + ": " : ""}${x[3]} (${x[4] === null ? "chưa vào Excel" : x[4] ? "xong" : "chưa xong"})`).join("\n") : "Nhật ký dự án chưa có dòng nào trong Mây.") + (v.length ? `\nViệc đang mở (${v.length}):\n${ke(v)}` : "\nKhông có việc đang mở."), viec: v.slice(0, 8) };
       }
       if (lich || !(viec || giao || lam || truoc || tre || cho || chua)) return null;
       if (giao && !nguoi.length) return null;
@@ -215,7 +234,7 @@
       if (nguoi.length) { const toiGiao = giao && /(?<![\p{L}])(?:tôi|anh|mình) giao/iu.test(cau) && !/giao (?:cho )?(?:tôi|mình)/iu.test(cau); ds = ds.filter((v) => nguoi.includes(giao && !toiGiao ? v.nguoi_giao : v.nguoi_lam) || (!giao && nguoi.includes(v.nguoi_giao))); ten.push(giao ? (toiGiao ? `anh giao ${nguoi.join(", ")}` : `${nguoi.join(", ")} giao`) : `liên quan ${nguoi.join(", ")}`); }
       if (cho && !nguoi.length) { ds = ds.filter((v) => v.trang_thai === "cho_nguoi_khac"); ten.push("đang chờ người khác"); }
       if (gd) { ds = ds.filter((v) => v.linh_vuc === "gia_dinh"); ten.push("gia đình"); } else if (ct) { ds = ds.filter((v) => ["cong_ty", "du_an"].includes(v.linh_vuc)); ten.push("công ty"); }
-      if (duAn.length) { ds = ds.filter((v) => this.thuocDuAn(duAn, v.du_an, v.tieu_de + " " + v.mo_ta)); ten.push("của dự án này"); }
+      if (duAn.length) { ds = ds.filter((v) => this.thuocDuAn(duAn, v.du_an, v.tieu_de + " " + v.mo_ta)); ten.push(`của dự án ${tenDu[0] ?? "này"}`); }
       if (tre) { ds = ds.filter((v) => v.qua_han); ten.push("quá hạn"); }
       if (tuan || homNay || mai) { const b = tuan ? cuoi : homNay ? hn : ngayMai; ds = ds.filter((v) => v.han && (mai ? v.han.slice(0, 10) === b : v.han.slice(0, 10) <= b)); ten.push(tuan ? "có hạn trong tuần này hoặc đã quá hạn" : homNay ? "đến hạn hôm nay hoặc đã quá hạn" : "đến hạn ngày mai"); }
       const con = duAn.length && (chua || viec) && !nguoi.length && !tre && !tuan && !homNay && !mai ? excel.filter((x) => !x[4] && this.thuocDuAn(duAn, x[1])) : [];
